@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var captionsButton: Button
     private lateinit var arabicButton: Button
     private lateinit var languageButton: Button
+    private lateinit var keyButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +59,7 @@ class MainActivity : Activity() {
             changed()
         }
         captionsButton = button { prefs.captions = !prefs.captions; changed() }
+        keyButton = button { askForKey() }
         languageButton = button {
             val all = listOf("auto", "en", "fr", "ar")
             prefs.meetingLanguage = all[(all.indexOf(prefs.meetingLanguage) + 1) % all.size]
@@ -105,6 +107,39 @@ class MainActivity : Activity() {
         refresh()
     }
 
+    /** Key and region are typed (or pasted) here once; they stay on this device. */
+    private fun askForKey() {
+        val keyField = android.widget.EditText(this).apply {
+            hint = "Key 1 from the Azure portal"
+            setText(prefs.azureKey)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            isSingleLine = true
+        }
+        val regionField = android.widget.EditText(this).apply {
+            hint = "Region, e.g. westeurope"
+            setText(prefs.azureRegion.ifEmpty { "westeurope" })
+            isSingleLine = true
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(keyField)
+            addView(regionField)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Azure Speech key")
+            .setMessage("Stored only on this device. Leave the key empty to use the built-in recognizer.")
+            .setView(form)
+            .setPositiveButton("Save") { _, _ ->
+                prefs.azureKey = keyField.text.toString()
+                prefs.azureRegion = regionField.text.toString()
+                InterpreterService.instance?.startListening()
+                refresh()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun changed() {
         InterpreterService.instance?.applySettings()
         refresh()
@@ -118,13 +153,15 @@ class MainActivity : Activity() {
         sideButton.text = "Panel position: ${if (prefs.side == Prefs.Side.RIGHT) "bottom right" else "bottom left"}"
         sizeButton.text = "Panel size: ${prefs.size.label}"
         captionsButton.text = "Captions: ${if (prefs.captions) "on" else "off"}"
-        val autoWorks = BuildConfig.AZURE_SPEECH_KEY.isNotEmpty() || android.os.Build.VERSION.SDK_INT >= 34
+        val autoWorks = prefs.speechKey.isNotEmpty() || android.os.Build.VERSION.SDK_INT >= 34
+        keyButton.text = if (prefs.speechKey.isNotEmpty()) "Azure Speech: on ✓ (${prefs.speechRegion}) — change key"
+            else "Azure Speech key: not set (optional, better recognition)"
         languageButton.text = "Meeting language: " + when (prefs.meetingLanguage) {
             "en" -> "English"; "fr" -> "French"; "ar" -> "Arabic"
             else -> if (autoWorks) "automatic" else "automatic (English or French only on this device; choose Arabic for Arabic)"
         }
         arabicButton.text = "Arabic dialect: ${prefs.arabicLocale}"
-        val engine = if (BuildConfig.AZURE_SPEECH_KEY.isNotEmpty()) "Azure AI Speech (English, French, Arabic detected automatically)"
+        val engine = if (prefs.speechKey.isNotEmpty()) "Azure AI Speech (English, French, Arabic detected automatically)"
         else "the TV's built-in recognizer (add an Azure Speech key for automatic language switching)"
         status.text = "Speech: $engine"
 

@@ -11,6 +11,9 @@ import com.microsoft.cognitiveservices.speech.audio.AudioConfig
 import com.microsoft.cognitiveservices.speech.audio.AudioInputStream
 import com.microsoft.cognitiveservices.speech.audio.AudioStreamFormat
 import com.microsoft.cognitiveservices.speech.audio.PushAudioInputStream
+import android.os.Handler
+import android.os.Looper
+import java.net.URI
 
 /**
  * Azure AI Speech: streaming recognition that switches between English, French and
@@ -28,11 +31,17 @@ class AzureSpeechEngine(
     private var recognizer: SpeechRecognizer? = null
     private var push: PushAudioInputStream? = null
     private var mic: MicCapture? = null
+    private val main = Handler(Looper.getMainLooper())
+    @Volatile private var running = false
 
     override fun start() {
+        running = true
         listener.onState(ListenState.STARTING)
-        val config = SpeechConfig.fromSubscription(key, region)
+        // Switching language within a session needs the "universal v2" endpoint.
+        val config = SpeechConfig.fromEndpoint(URI("wss://$region.stt.speech.microsoft.com/speech/universal/v2"), key)
         config.setProperty(PropertyId.SpeechServiceConnection_LanguageIdMode, "Continuous")
+        // End a sentence after a short pause so signs follow speech closely.
+        config.setProperty(PropertyId.Speech_SegmentationSilenceTimeoutMs, "600")
         val auto = AutoDetectSourceLanguageConfig.fromLanguages(locales)
         val stream = AudioInputStream.createPushStream(AudioStreamFormat.getWaveFormatPCM(MicCapture.SAMPLE_RATE.toLong(), 16, 1))
         val rec = SpeechRecognizer(config, auto, AudioConfig.fromStreamInput(stream))
@@ -43,7 +52,11 @@ class AzureSpeechEngine(
                 listener.onFinal(e.result.text, language(e.result))
             }
         }
-        rec.canceled.addEventListener { _, e -> listener.onState(ListenState.ERROR, e.errorDetails) }
+        rec.canceled.addEventListener { _, e ->
+            listener.onState(ListenState.ERROR, e.errorDetails?.take(120))
+            // Network drop or service hiccup: start again shortly.
+            if (running) main.postDelayed({ if (running) { stop(); start() } }, 3000)
+        }
         rec.startContinuousRecognitionAsync()
 
         val capture = MicCapture(
@@ -61,6 +74,8 @@ class AzureSpeechEngine(
         runCatching { AutoDetectSourceLanguageResult.fromResult(r).language }.getOrNull()
 
     override fun stop() {
+        running = false
+        main.removeCallbacksAndMessages(null)
         mic?.stop()
         mic = null
         recognizer?.let {

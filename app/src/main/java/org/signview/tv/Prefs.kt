@@ -28,6 +28,20 @@ class Prefs(context: Context) {
         get() = sp.getString("arabic", "ar-LB")!!
         set(v) = sp.edit().putString("arabic", v).apply()
 
+    /** Azure Speech key and region, typed on the device (kept out of the APK and the repository). */
+    var azureKey: String
+        get() = sp.getString("azureKey", "")!!
+        set(v) = sp.edit().putString("azureKey", v.trim()).apply()
+
+    var azureRegion: String
+        get() = sp.getString("azureRegion", "")!!
+        set(v) = sp.edit().putString("azureRegion", v.trim().lowercase().replace(" ", "")).apply()
+
+    /** The key in settings wins; a key built into the APK is the fallback. */
+    val speechKey: String get() = azureKey.ifEmpty { org.signview.tv.BuildConfig.AZURE_SPEECH_KEY }
+    val speechRegion: String get() = if (azureKey.isNotEmpty()) azureRegion.ifEmpty { "westeurope" }
+        else org.signview.tv.BuildConfig.AZURE_SPEECH_REGION
+
     /**
      * The language spoken in the meeting. "auto" works with Azure Speech or on
      * Android 14+; older TVs' built-in recognizer hears one language at a time.

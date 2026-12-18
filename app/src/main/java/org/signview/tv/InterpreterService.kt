@@ -75,8 +75,8 @@ class InterpreterService : AccessibilityService(), SpeechListener {
             onState(ListenState.NO_PERMISSION)
             return
         }
-        engine = if (BuildConfig.AZURE_SPEECH_KEY.isNotEmpty()) {
-            AzureSpeechEngine(BuildConfig.AZURE_SPEECH_KEY, BuildConfig.AZURE_SPEECH_REGION, prefs.speechLocales, this)
+        engine = if (prefs.speechKey.isNotEmpty()) {
+            AzureSpeechEngine(prefs.speechKey, prefs.speechRegion, prefs.speechLocales, this)
         } else {
             AndroidSpeechEngine(this, prefs.speechLocales, this, languageChosen = prefs.meetingLanguage != "auto")
         }
