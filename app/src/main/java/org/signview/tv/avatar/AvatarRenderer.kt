@@ -102,6 +102,8 @@ class AvatarRenderer(
             .build(engine)
     }
 
+    private var browRaise = 0.012f
+
     /** Called once the model's data is ready: index the clips and find the brows. */
     private fun prepare(): Boolean {
         val asset = viewer.asset ?: return false
@@ -110,8 +112,9 @@ class AvatarRenderer(
             clips[animator.getAnimationName(i)] = i
             durations[animator.getAnimationName(i)] = animator.getAnimationDuration(i)
         }
-        browL = asset.getFirstEntityByName("BrowL")
-        browR = asset.getFirstEntityByName("BrowR")
+        browL = asset.getFirstEntityByName("BrowL").takeIf { it != 0 } ?: asset.getFirstEntityByName("brow.L")
+        browR = asset.getFirstEntityByName("BrowR").takeIf { it != 0 } ?: asset.getFirstEntityByName("brow.R")
+        browRaise = framing.optDouble("browRaise", 0.012).toFloat()
         val tm = viewer.engine.transformManager
         if (browL != 0) browBaseL = FloatArray(16).also { tm.getTransform(tm.getInstance(browL), it) }
         if (browR != 0) browBaseR = FloatArray(16).also { tm.getTransform(tm.getInstance(browR), it) }
@@ -173,8 +176,8 @@ class AvatarRenderer(
             advance(dt * sequencer.speed())
             animator.applyAnimation(currentIndex, currentTime)
             if (fade < 1f && previousIndex >= 0) animator.applyCrossFade(previousIndex, previousTime, fade)
+            applyBrows(current?.question == true) // before the skin update: brows may be joints
             animator.updateBoneMatrices()
-            applyBrows(current?.question == true)
         }
         viewer.render(frameTimeNanos)
     }
@@ -212,7 +215,7 @@ class AvatarRenderer(
         for ((entity, base) in listOf(browL to browBaseL, browR to browBaseR)) {
             if (entity == 0 || base == null) continue
             val m = base.copyOf()
-            if (raised) m[13] += 0.012f
+            if (raised) m[13] += browRaise
             tm.setTransform(tm.getInstance(entity), m)
         }
     }

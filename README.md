@@ -76,30 +76,27 @@ azure.speech.region=westeurope
 
 ## The character
 
-The character is meant to be **the one in `docs/character-reference.png`**. The
-app needs it as a rigged 3D model. The file in `assets/models/` now is only a
-temporary test figure.
+The app uses **your character model**, `art/Sign_Interpreter_Prototype.blend`
+(exported as `art/Sign_Interpreter_Prototype.glb`). The app file
+`assets/models/interpreter.glb` is that model with the sign clips added.
 
-To bring in the real character:
+When you change the model in Blender:
 
-1. **Make a 3D model of the reference image.** Use an image-to-3D tool or a
-   3D artist. Ask for the character standing in a T-pose or A-pose, with
-   separate fingers.
-2. **Rig it with finger bones.** Mixamo's auto-rigger and Reallusion AccuRIG
-   are both free and include fingers. Export it with the standard Mixamo bone
-   names (`mixamorig:RightArm`, `mixamorig:RightHandIndex1`, …).
-3. **Convert it to `.glb`** (for example in Blender), then put the sign clips
-   onto it:
+1. Export it as glTF binary (`.glb`) with the armature. Keep the bone names:
+   `upper_arm.L/R`, `forearm.L/R`, `hand.L/R`, `thumb/index/middle/ring/pinky.1-3.L/R`,
+   `head`, `brow.L/R`. Mixamo names (`mixamorig:RightArm`, …) also work.
+   The rest pose can be anything; the tool lines the signs up per bone.
+2. Put the sign clips onto it (this replaces the model's own animations):
 
    ```bash
-   python3 tools/retarget.py character.glb app/src/main/assets/models/interpreter.glb
+   python3 tools/retarget.py art/Sign_Interpreter_Prototype.glb app/src/main/assets/models/interpreter.glb
    ```
 
-4. Set the camera framing in `assets/models/interpreter.json`. For a
-   full-body model use about `{"top": 0.02, "height": 0.6}`.
-
-For questions, the face matters in sign languages. If the model has eyebrow
-nodes named `BrowL` and `BrowR`, the app raises them on questions.
+3. Adjust `assets/models/interpreter.json` if needed:
+   - `top` / `height`: the part of the model the camera shows, as fractions of
+     its height from the top (now `-0.03` / `0.95` for the upper body).
+   - `browRaise`: how far the `brow.L` / `brow.R` bones move up for questions.
+     Raised brows mark a question in sign languages.
 
 ### Clip contract
 
@@ -109,8 +106,8 @@ A character file must contain:
 - `FS_A` … `FS_Z` for fingerspelling
 - a looping `IDLE` clip
 
-`tools/make_interpreter.py` holds the poses for the current placeholder signs,
-and `tools/retarget.py` moves them onto any Mixamo-skeleton character. Real
+`tools/make_interpreter.py` holds the poses for the current placeholder signs (and builds a simple test figure),
+and `tools/retarget.py` moves them onto the character (Blender or Mixamo bone names). Real
 signs recorded with motion capture replace these clips; the app code stays the
 same.
 

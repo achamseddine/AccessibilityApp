@@ -4,8 +4,9 @@
 The poses are written once, for the simple rig in make_interpreter.py (arms hanging
 down, palms forward). This script converts each pose into rotations for the
 character's own bones and writes a new .glb with the character's mesh, skin and
-textures plus the sign clips. Any character with a Mixamo skeleton works
-(bones named mixamorig:RightArm, mixamorig:RightHandIndex1, ...).
+textures plus the sign clips. Works with Mixamo bone names (mixamorig:RightArm,
+mixamorig:RightHandIndex1, ...) and Blender names (upper_arm.R, index.1.R, ...),
+whatever the character's rest pose.
 
 Usage:
   python3 tools/retarget.py character.glb app/src/main/assets/models/interpreter.glb
@@ -182,33 +183,76 @@ class Rig:
         s = np.array(self.nodes[i].get("scale", [1, 1, 1]), float)
         return s * (self._scale(self.parent[i]) if i in self.parent else 1)
 
-    def idx(self, name):
-        return self.by_name["mixamorig:" + name]
-
-    def pos(self, name):
-        return self.world_pos[self.idx(name)]
-
-    def rot(self, name):
-        return self.world_rot[self.idx(name)]
 
 # ------------------------------------------------------------ mapping
 
-
 FINGERS = M.FINGERS
-SIDE_NAME = {"R": "Right", "L": "Left"}
 
 
-def side_alignment(rig, side):
-    """World rotation that turns the character's rest arm into the simple rig's
-    rest posture: arm hanging down, palm facing forward."""
-    sn = SIDE_NAME[side]
-    arm = rig.pos(sn + "ForeArm") - rig.pos(sn + "Arm")
-    v1 = rig.pos(sn + "HandIndex1") - rig.pos(sn + "Hand")
-    v2 = rig.pos(sn + "HandPinky1") - rig.pos(sn + "HandIndex1")
-    palm = np.cross(v1, v2) if side == "R" else np.cross(v2, v1)
-    src = frame(arm, palm)
+class Naming:
+    """Bone names for the two common rig layouts: Mixamo and Blender (Rigify-like)."""
+
+    def __init__(self, rig):
+        if "mixamorig:RightArm" in rig.by_name:
+            side = {"R": "Right", "L": "Left"}
+            self.arm = lambda s: f"mixamorig:{side[s]}Arm"
+            self.forearm = lambda s: f"mixamorig:{side[s]}ForeArm"
+            self.hand = lambda s: f"mixamorig:{side[s]}Hand"
+            self.finger = lambda f, k, s: f"mixamorig:{side[s]}Hand{f}{k}"
+            self.thumb = lambda k, s: f"mixamorig:{side[s]}HandThumb{k}"
+            self.head = "mixamorig:Head"
+        elif "upper_arm.R" in rig.by_name:
+            self.arm = lambda s: f"upper_arm.{s}"
+            self.forearm = lambda s: f"forearm.{s}"
+            self.hand = lambda s: f"hand.{s}"
+            self.finger = lambda f, k, s: f"{f.lower()}.{k}.{s}"
+            self.thumb = lambda k, s: f"thumb.{k}.{s}"
+            self.head = "head"
+        else:
+            raise SystemExit("Unknown skeleton: expected Mixamo (mixamorig:RightArm) or Blender (upper_arm.R) bone names")
+
+
+def aim(rig, bone, toward, palm):
+    """Rotation that turns this bone's rest orientation into the simple rig's rest:
+    bone pointing down, palm facing forward."""
+    d = toward - rig.world_pos[bone]
+    src = frame(d, palm)
     dst = frame(np.array([0, -1.0, 0]), np.array([0, 0, 1.0]))
     return mat_to_q(dst @ src.T)
+
+
+def reference_pose(rig, nm):
+    """For each mapped bone: (simple-rig joint, its world rotation when the
+    character stands like the simple rig at rest). Works whatever the character's
+    own rest pose is (T-pose, A-pose, arms bent...)."""
+    ref = {}
+    i = lambda name: rig.by_name[name]
+    pos = lambda name: rig.world_pos[i(name)]
+    ref[i(nm.head)] = ("Head", rig.world_rot[i(nm.head)])
+    for s in ("R", "L"):
+        v1 = pos(nm.finger("Middle", 1, s)) - pos(nm.hand(s))
+        v2 = pos(nm.finger("Pinky", 1, s)) - pos(nm.finger("Index", 1, s))
+        palm = np.cross(v1, v2) if s == "R" else np.cross(v2, v1)
+        palm /= np.linalg.norm(palm)
+        chain = [(nm.arm(s), nm.forearm(s), "Arm_" + s), (nm.forearm(s), nm.hand(s), "ForeArm_" + s),
+                 (nm.hand(s), nm.finger("Middle", 1, s), "Hand_" + s)]
+        hand_align = None
+        for bone, child, joint in chain:
+            a = aim(rig, i(bone), pos(child), palm)
+            if joint.startswith("Hand"):
+                hand_align = a
+            ref[i(bone)] = (joint, M.qmul(a, rig.world_rot[i(bone)]))
+        for f in FINGERS:
+            a = None
+            for k in (1, 2, 3):
+                b = nm.finger(f, k, s)
+                if k < 3:
+                    a = aim(rig, i(b), pos(nm.finger(f, k + 1, s)), palm)
+                ref[i(b)] = (f"{f}{k}_{s}", M.qmul(a, rig.world_rot[i(b)]))
+        for k in (1, 2, 3):  # the thumb keeps its natural angle to the hand
+            b = nm.thumb(k, s)
+            ref[i(b)] = (f"Thumb{k}_{s}", M.qmul(hand_align, rig.world_rot[i(b)]))
+    return ref
 
 
 def my_world(pose):
@@ -226,43 +270,25 @@ def my_world(pose):
             w[f"{f}1_{side}"], w[f"{f}2_{side}"] = f1, f2
             w[f"{f}3_{side}"] = M.qmul(f2, pose[f"{f}2_{side}"])
         # The simple rig's thumb rest leans outward; use the change from a relaxed thumb.
-        t0 = M.qmul(M.qz(s * (35 - 75 * 0.3)), M.qx(-45 * 0.3))
+        t0 = M.qmul(M.qz(s * (-35 + 75 * 0.3)), M.qx(-45 * 0.3))
         t1 = M.qmul(wr, M.qmul(pose["Thumb1_" + side], qinv(t0)))
-        t2 = M.qmul(t1, M.qmul(pose["Thumb2_" + side], qinv(M.qx(-55 * 0.3))))
-        w["Thumb1_" + side], w["Thumb2_" + side] = t1, t2
-        w["Thumb3_" + side] = M.qmul(t2, M.qmul(pose["Thumb2_" + side], qinv(M.qx(-55 * 0.3))))
+        bend = M.qmul(pose["Thumb2_" + side], qinv(M.qx(-55 * 0.3)))
+        w["Thumb1_" + side] = t1
+        w["Thumb2_" + side] = M.qmul(t1, bend)
+        w["Thumb3_" + side] = M.qmul(w["Thumb2_" + side], bend)
     return w
 
 
-def bone_map():
-    m = {"Head": "Head"}
-    for side in ("R", "L"):
-        sn = SIDE_NAME[side]
-        m[f"{sn}Arm"] = "Arm_" + side
-        m[f"{sn}ForeArm"] = "ForeArm_" + side
-        m[f"{sn}Hand"] = "Hand_" + side
-        for f in FINGERS:
-            for k in (1, 2, 3):
-                m[f"{sn}Hand{f}{k}"] = f"{f}{k}_{side}"
-        for k in (1, 2, 3):
-            m[f"{sn}HandThumb{k}"] = f"Thumb{k}_{side}"
-    return m
-
-
-def retarget(rig, pose, align):
+def retarget(rig, pose, ref):
     mine = my_world(pose)
-    bmap = bone_map()
     target_world = {}
 
     def world(i):
         if i in target_world:
             return target_world[i]
-        name = (rig.nodes[i].get("name") or "").replace("mixamorig:", "")
-        if name in bmap:
-            side = "R" if name.startswith("Right") else "L" if name.startswith("Left") else None
-            a = align[side] if side else np.array([0, 0, 0, 1.0])
-            ref = M.qmul(a, rig.world_rot[i])
-            w = M.qmul(mine[bmap[name]], ref)
+        if i in ref:
+            joint, rest = ref[i]
+            w = M.qmul(mine[joint], rest)
         elif i in rig.parent:
             w = M.qmul(world(rig.parent[i]), rig.rest_local[i])
         else:
@@ -270,11 +296,7 @@ def retarget(rig, pose, align):
         target_world[i] = w
         return w
 
-    local = {}
-    for name in bmap:
-        i = rig.idx(name)
-        local[i] = M.qmul(qinv(world(rig.parent[i])), world(i))
-    return local
+    return {i: M.qmul(qinv(world(rig.parent[i])), world(i)) for i in ref}
 
 
 def main():
@@ -282,13 +304,13 @@ def main():
     g, bin_ = read_glb(src)
     bin_ = strip_animations(g, bin_)
     rig = Rig(g)
-    align = {"R": side_alignment(rig, "R"), "L": side_alignment(rig, "L")}
+    ref = reference_pose(rig, Naming(rig))
     for clip, keys in M.signs().items():
         times = np.array([k[0] for k in keys], np.float32)
         t_acc = add_accessor(g, bin_, times, "SCALAR", True)
         per_bone = {}
         for _, pose in keys:
-            for i, q in retarget(rig, pose, align).items():
+            for i, q in retarget(rig, pose, ref).items():
                 q = q / np.linalg.norm(q)
                 prev = per_bone.setdefault(i, [])
                 if prev and np.dot(prev[-1], q) < 0:

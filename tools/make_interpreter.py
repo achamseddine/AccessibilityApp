@@ -265,7 +265,8 @@ def arm(side, flex=10, abd=8, twist=0, elbow=20, wflex=0, wtwist=0, wdev=0, hand
     for name, c in zip(FINGERS, curls):
         rot[f"{name}1_{side}"] = qx(-80 * c)
         rot[f"{name}2_{side}"] = qx(-95 * c)
-    rot["Thumb1_" + side] = qmul(qz(s * (35 - 75 * thumb)), qx(-45 * thumb))
+    # thumb 0: out to the side (away from the palm); 1: folded across the palm
+    rot["Thumb1_" + side] = qmul(qz(s * (-35 + 75 * thumb)), qx(-45 * thumb))
     rot["Thumb2_" + side] = qx(-55 * thumb)
     return rot
 
