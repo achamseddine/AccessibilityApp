@@ -83,6 +83,33 @@ class GlossTranslatorTest {
     }
 
     @Test
+    fun lebanese_verb_forms_and_endings() {
+        assertEquals(listOf("WANT", "SAY", "WORK", "NEW", "MONEY"), ids("بدي احكي عن المشروع الجديد وعن الميزانية"))
+        assertEquals(listOf("SEND", "DOCUMENT", "EMAIL", "AFTER", "MEETING"), ids("فيك تبعتلنا الملف بالإيميل بعد الاجتماع؟"))
+        assertEquals(listOf("ALL", "WORK", "MANY", "OK", "MONTH", "FINISH", "DOCUMENT"),
+            ids("الفريق اشتغل كتير منيح هالشهر وخلصنا التقرير"))
+    }
+
+    @Test
+    fun arabic_negation_is_signed() {
+        assertEquals(listOf("NO", "UNDERSTAND", "QUESTION"), ids("ما فهمت السؤال"))
+        assertEquals(listOf("WE", "NO", "FINISH"), ids("نحن لم ننته"))
+        val g = translator.translate("ما في مشكلة، منقدر نأجل للأسبوع الجاي", "ar")
+        assertEquals(false, g.isQuestion)
+        assertEquals("NO", (g.tokens.first() as SignToken.Sign).id)
+    }
+
+    @Test
+    fun arabic_small_words_are_not_stripped_into_other_words() {
+        // إليه is "to him", not ليه ("why"); الإسلام is not سلام ("hello").
+        assertEquals(emptyList<String>(), ids("إليه"))
+        assertEquals(emptyList<String>(), ids("الإسلام"))
+    }
+
+    private fun ids(text: String) =
+        translator.translate(text, "ar").tokens.map { (it as SignToken.Sign).id }
+
+    @Test
     fun english_word_forms_find_the_sign() {
         assertEquals(listOf(SignToken.Sign("PLAN")), signs("planning", "en"))
         assertEquals(listOf(SignToken.Sign("MONEY")), signs("budgets", "en"))

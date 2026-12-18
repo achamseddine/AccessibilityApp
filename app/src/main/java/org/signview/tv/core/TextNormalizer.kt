@@ -33,7 +33,8 @@ object TextNormalizer {
     /** Forms of an Arabic word with common attached prefixes removed (و، ال، بال، لل…). */
     fun arabicVariants(word: String): List<String> {
         val out = linkedSetOf(word)
-        val prefixes = listOf("وال", "بال", "فال", "كال", "لل", "ال", "و", "ف", "ب", "ل")
+        // هال / عال are Lebanese: هالشهر (this month), عالطاولة (on the table).
+        val prefixes = listOf("وال", "بال", "فال", "كال", "هال", "عال", "لل", "ال", "و", "ف", "ب", "ل")
         for (p in prefixes) {
             if (word.length > p.length + 1 && word.startsWith(p)) {
                 val rest = word.removePrefix(p)

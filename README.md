@@ -134,6 +134,17 @@ placeholders** and must be reviewed and re-recorded with Deaf International Sign
 
 Measured on the 3,000 most frequent English words: 42% signed, 48% dropped, 10% spelled out.
 
+**Arabic (standard and Lebanese).** About 1,800 words and phrases. Word forms are matched:
+
+- attached words: و، ف، ب، ل، ال، بال، هال (هالشهر), عال;
+- endings: ـي ـك ـه ـها ـنا ـكم ـهم, and Lebanese ـلنا ـلكم (تبعتلنا);
+- verb forms: يعمل، نعمل، بيشتغل، منشتغل، حنشتغل، سنعمل، اشتغلوا، يعملون;
+- negation: ما فهمت، لم، لن، مش are signed NO.
+
+A word that has no sign yet shows only in the captions: Arabic words are not fingerspelled.
+On the 1,000 most frequent Arabic words (news text): 34% signed, 58% dropped, 9% captions only,
+mostly names and places.
+
 ### Clip contract
 
 A character file must contain:

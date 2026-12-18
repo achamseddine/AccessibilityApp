@@ -43,11 +43,20 @@ class GlossTranslator(private val lexicon: Lexicon) {
             val match = longestMatch(words, i, lex, language)
             if (match != null) {
                 val (id, length) = match
-                if ((tokens.lastOrNull() as? SignToken.Sign)?.id != id) tokens += SignToken.Sign(id)
+                // "-" marks a known word with no sign yet: it stays in the captions only.
+                if (id != NO_SIGN && (tokens.lastOrNull() as? SignToken.Sign)?.id != id) tokens += SignToken.Sign(id)
                 i += length
                 continue
             }
             val w = words[i]
+            // ما before a word that carries meaning is "not": ما فهمت، ما بعرف، ما عندي.
+            if (language == "ar" && w.normalized == "ما" && i + 1 < words.size &&
+                words[i + 1].normalized !in lex.stopWords && words[i + 1].normalized !in AR_WHAT_FOLLOWERS
+            ) {
+                tokens += SignToken.Sign("NO")
+                i++
+                continue
+            }
             // Numbers written as digits ("2026", "٣") are signed digit by digit.
             if (w.normalized.all { Character.isDigit(it) }) {
                 for (ch in w.normalized) tokens += SignToken.Sign("NUM-" + Character.getNumericValue(ch))
@@ -68,7 +77,10 @@ class GlossTranslator(private val lexicon: Lexicon) {
     ): Pair<String, Int>? {
         for (n in minOf(lex.longestPhrase, words.size - start) downTo 1) {
             val slice = words.subList(start, start + n).map { it.normalized }
+            // A small word (إليه، فيها، others) never stands for another word with its letters stripped.
+            val small = n == 1 && (slice[0] in lex.stopWords || isStopForm(slice[0], lex, language))
             val candidates = when {
+                small -> listOf(slice[0])
                 language == "ar" -> arabicCandidates(slice)
                 language == "en" && n == 1 -> englishForms(slice[0])
                 else -> listOf(slice.joinToString(" "))
@@ -85,9 +97,35 @@ class GlossTranslator(private val lexicon: Lexicon) {
         if (slice.size > 1) return whole
         // A single word may carry a possessive or object ending: اسمك → اسم, مشاريعنا → مشاريع.
         val stems = first.flatMap { w ->
-            ARABIC_ENDINGS.filter { w.endsWith(it) && w.length - it.length >= 3 }.map { w.dropLast(it.length) }
+            ARABIC_ENDINGS.filter { w.endsWith(it) && w.length - it.length >= 3 }.flatMap {
+                val stem = w.dropLast(it.length)
+                // ة is written ت before an ending: مدرستي → مدرسة (ه once normalised).
+                if (stem.endsWith('ت')) listOf(stem, stem.dropLast(1) + "ه") else listOf(stem)
+            }
         }
-        return whole + stems
+        return (whole + stems + arabicVerbStems(first)).distinct()
+    }
+
+    /**
+     * Verb forms: tense prefixes, standard and Lebanese (يعمل، نعمل، بيشتغل، منشتغل،
+     * حنشتغل، سنعمل) and person or plural endings (يعملون، اشتغلوا، اجتماعات).
+     * Stems shorter than three letters are not tried, to avoid false matches.
+     */
+    internal fun arabicVerbStems(forms: List<String>): List<String> {
+        val out = mutableListOf<String>()
+        for (w in forms) {
+            val bases = mutableListOf(w)
+            for (p in ARABIC_TENSE_PREFIXES) {
+                if (w.startsWith(p) && w.length - p.length >= 3) bases += w.substring(p.length)
+            }
+            for (b in bases) {
+                if (b != w) out += b
+                for (e in ARABIC_VERB_ENDINGS) {
+                    if (b.endsWith(e) && b.length - e.length >= 3) out += b.dropLast(e.length)
+                }
+            }
+        }
+        return out
     }
 
     /**
@@ -114,7 +152,20 @@ class GlossTranslator(private val lexicon: Lexicon) {
     }
 
     private companion object {
+        const val NO_SIGN = "-"
+        /** After these, ما means "what": ما هو، ما هي، ما رأيك. */
+        val AR_WHAT_FOLLOWERS = setOf("هو", "هي", "هم", "رايك", "رايكم", "اسمك", "الذي", "اللي")
         val ARABIC_ENDINGS = listOf("كم", "هم", "ها", "نا", "ك", "ي", "ه")
+        // Longest first. ب/م/ح are Lebanese (بيعمل، منعمل، حنعمل); س is standard (سنعمل).
+        val ARABIC_TENSE_PREFIXES = listOf(
+            "بي", "بت", "بن", "با", "من", "مت", "حي", "حت", "حن", "سي", "ست", "سن",
+            "ي", "ت", "ن", "ا",
+        )
+        // لنا / لكم … are Lebanese "to us / to you" endings: تبعتلنا، ابعتلكم.
+        val ARABIC_VERB_ENDINGS = listOf(
+            "لكم", "لهم", "لها", "لنا", "لي", "لك", "له",
+            "ون", "ين", "وا", "ات", "ان", "تم", "تو", "نا", "ت", "و", "ه",
+        )
     }
 
     /** A word with a Latin-script spelling the manual alphabet can show. */
@@ -123,8 +174,14 @@ class GlossTranslator(private val lexicon: Lexicon) {
         return plain.length in 2..14 && plain.all { it in 'a'..'z' || it in 'A'..'Z' }
     }
 
-    private fun isStopForm(word: String, lex: LanguageLexicon, language: String): Boolean =
-        language == "en" && englishForms(word).any { it in lex.stopWords }
+    private fun isStopForm(word: String, lex: LanguageLexicon, language: String): Boolean = when (language) {
+        "en" -> englishForms(word).any { it in lex.stopWords }
+        // عليهم، منها، وفيه… are small words with an attached ending or prefix.
+        "ar" -> TextNormalizer.arabicVariants(word).any { v ->
+            v in lex.stopWords || ARABIC_ENDINGS.any { v.endsWith(it) && v.dropLast(it.length) in lex.stopWords }
+        }
+        else -> false
+    }
 
     private fun isName(w: TextNormalizer.Word, index: Int, language: String): Boolean {
         if (language == "ar" || TextNormalizer.isArabic(w.original)) return false
