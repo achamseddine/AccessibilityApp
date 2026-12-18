@@ -54,11 +54,25 @@ object Problems {
                     else -> "crash"
                 }
                 val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(exit.timestamp))
-                parts += "Last exit $time: $kind. ${exit.description ?: ""}".trim()
+                val where = if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) nativeLibraries(exit) else ""
+                parts += "Last exit $time: $kind. ${exit.description ?: ""} $where".trim()
             }
         }
         return parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }
+
+    /**
+     * For a native crash, the libraries named in the crash report (newest Android
+     * versions keep it): "libfilament" means 3D drawing, "Speech" the Azure library.
+     */
+    private fun nativeLibraries(exit: ApplicationExitInfo): String = runCatching {
+        val bytes = exit.traceInputStream?.use { it.readBytes() } ?: return ""
+        val text = String(bytes, Charsets.ISO_8859_1)
+        val libs = Regex("""lib[A-Za-z0-9_.+-]+\.so""").findAll(text).map { it.value }
+            .filter { it != "libc.so" && it != "libart.so" }.distinct().take(4).toList()
+        val signal = Regex("""SIG[A-Z]{3,6}""").find(text)?.value
+        listOfNotNull(signal, libs.takeIf { it.isNotEmpty() }?.joinToString(", ")).joinToString(" in ")
+    }.getOrDefault("")
 
     /** Called when the interpreter starts fine: older problems no longer matter. */
     fun started(context: Context) {

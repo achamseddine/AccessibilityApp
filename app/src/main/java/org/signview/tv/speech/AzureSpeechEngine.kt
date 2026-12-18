@@ -19,6 +19,7 @@ import com.microsoft.cognitiveservices.speech.audio.AudioInputStream
 import com.microsoft.cognitiveservices.speech.audio.AudioStreamFormat
 import com.microsoft.cognitiveservices.speech.audio.PushAudioInputStream
 import java.net.URI
+import java.util.concurrent.Executors
 
 /**
  * Azure AI Speech: streaming recognition that switches between English, French and
@@ -35,11 +36,17 @@ class AzureSpeechEngine(
 
     override val name = "Azure AI Speech"
 
+    private companion object {
+        /** Sessions are torn down one at a time, in order, away from the main thread. */
+        val teardown = Executors.newSingleThreadExecutor { r -> Thread(r, "signview-azure-close").apply { isDaemon = true } }
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private var recognizer: SpeechRecognizer? = null
     private var push: PushAudioInputStream? = null
     private var mic: MicCapture? = null
+    private var closeables: List<AutoCloseable> = emptyList()
     @Volatile private var running = false
     private var retryDelayMs = 2000L
 
@@ -97,18 +104,22 @@ class AzureSpeechEngine(
         }
         rec.canceled.addEventListener { _, e ->
             listener.onState(ListenState.ERROR, explain(e.errorDetails ?: ""))
-            main.post { if (running) reconnect(retryDelayMs) }
+            // Ignore the session being closed on purpose (only the current one reconnects).
+            main.post { if (running && recognizer === rec) reconnect(retryDelayMs) }
         }
         rec.startContinuousRecognitionAsync()
 
+        val open = java.util.concurrent.atomic.AtomicBoolean(true)
         val capture = MicCapture(
-            onAudio = { buf, n -> stream.write(buf.copyOf(n)) },
+            onAudio = { buf, n -> synchronized(open) { if (open.get()) runCatching { stream.write(buf.copyOf(n)) } } },
             onSilenced = { silenced -> listener.onState(if (silenced) ListenState.MIC_BUSY else ListenState.LISTENING) },
         )
         capture.start()
         recognizer = rec
         push = stream
         mic = capture
+        streamOpen = open
+        closeables = listOf(config, auto)
     }
 
     /** Tears the session down and starts a new one after [delayMs] (backing off up to 30 s). */
@@ -129,16 +140,31 @@ class AzureSpeechEngine(
     private fun language(r: SpeechRecognitionResult): String? =
         runCatching { AutoDetectSourceLanguageResult.fromResult(r).language }.getOrNull()
 
+    private var streamOpen: java.util.concurrent.atomic.AtomicBoolean? = null
+
+    /**
+     * Ends the current session. Order matters for the native speech library:
+     * microphone first, then the recognizer, and only then the audio stream it reads.
+     * Done on one background thread because stopping can block on a dead connection.
+     */
     private fun release() {
-        mic?.stop()
-        mic = null
-        recognizer?.let { rec ->
-            // Stopping can block on a dead connection: do it off the main thread.
-            Thread { runCatching { rec.stopContinuousRecognitionAsync().get() }; runCatching { rec.close() } }.start()
+        val capture = mic
+        val rec = recognizer
+        val stream = push
+        val open = streamOpen
+        val others = closeables
+        mic = null; recognizer = null; push = null; streamOpen = null; closeables = emptyList()
+        if (capture == null && rec == null && stream == null) return
+        teardown.execute {
+            runCatching { capture?.stop() }
+            open?.let { synchronized(it) { it.set(false) } }
+            if (rec != null) {
+                runCatching { rec.stopContinuousRecognitionAsync().get(10, java.util.concurrent.TimeUnit.SECONDS) }
+                runCatching { rec.close() }
+            }
+            runCatching { stream?.close() }
+            others.forEach { runCatching { it.close() } }
         }
-        recognizer = null
-        runCatching { push?.close() }
-        push = null
     }
 
     override fun stop() {

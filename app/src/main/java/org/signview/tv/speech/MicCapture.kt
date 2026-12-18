@@ -48,21 +48,28 @@ class MicCapture(
         running = true
         thread = Thread({
             val buf = ByteArray(SAMPLE_RATE / 10 * 2) // 100 ms
-            while (running) {
-                val n = rec.read(buf, 0, buf.size)
-                if (n > 0) onAudio(buf, n)
+            try {
+                while (running) {
+                    val n = rec.read(buf, 0, buf.size)
+                    if (n > 0 && running) onAudio(buf, n)
+                    else if (n < 0) Thread.sleep(50)
+                }
+            } catch (_: Throwable) {
+            } finally {
+                // Only this thread touches the recorder, so it is never released in the
+                // middle of a read (that crashes inside Android's audio code).
+                runCatching { rec.stop() }
+                runCatching { rec.release() }
             }
         }, "signview-mic").apply { start() }
     }
 
-    fun stop() {
+    /** Stops capturing; returns once no more audio will be delivered (or after [waitMs]). */
+    fun stop(waitMs: Long = 1000) {
         running = false
-        thread?.join(500)
+        thread?.join(waitMs)
         thread = null
-        record?.run {
-            try { stop() } catch (_: IllegalStateException) {}
-            release()
-        }
         record = null
+        callbackExecutor.shutdown()
     }
 }
