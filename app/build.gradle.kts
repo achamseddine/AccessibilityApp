@@ -21,8 +21,8 @@ android {
         applicationId = "org.signview.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.9.0"
+        versionCode = 15
+        versionName = "0.9.1"
         // TVs use ARM chips: leave out the PC (x86) copies of the native libraries.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "AZURE_SPEECH_KEY", "\"${localProps.getProperty("azure.speech.key", "")}\"")
@@ -79,6 +79,7 @@ dependencies {
     implementation("com.google.android.filament:gltfio-android:$filament")
     implementation("com.google.android.filament:filament-utils-android:$filament")
     implementation("com.microsoft.cognitiveservices.speech:client-sdk:1.53.1@aar")
+    implementation("com.google.zxing:core:3.5.3") // QR code for entering the Azure key from a phone
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

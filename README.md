@@ -74,6 +74,13 @@ azure.speech.key=YOUR_KEY
 azure.speech.region=westeurope
 ```
 
+### Adding the Azure key on the TV
+
+Settings → **Azure Speech key**. The TV shows a QR code and a 4-digit code: scan it with a phone
+on the same Wi-Fi, paste Key 1 from the Azure portal and tap **Save**. The page is served by the TV itself
+on the local network, only while the QR code is on screen, and a save needs the code. The key is kept
+only on the TV. (You can also type it with the remote: **Type it on the TV**.)
+
 ## Install on the TV
 
 1. On the TV, turn on Developer options and USB or network debugging.

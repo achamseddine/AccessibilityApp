@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         }
         captionsButton = button { prefs.captions = !prefs.captions; changed() }
         spellButton = button { prefs.spellUnknown = !prefs.spellUnknown; changed() }
-        keyButton = button { askForKey() }
+        keyButton = button { keyFromPhone() }
         languageButton = button {
             val all = listOf("auto", "en", "fr", "ar")
             prefs.meetingLanguage = all[(all.indexOf(prefs.meetingLanguage) + 1) % all.size]
@@ -107,6 +107,53 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         InterpreterService.instance?.startListening()
         refresh()
+    }
+
+    /**
+     * Shows a QR code: the phone opens a small page served by the TV on the local
+     * network, and the key pasted there is saved here.
+     */
+    private fun keyFromPhone() {
+        var dialog: android.app.AlertDialog? = null
+        val server = org.signview.tv.setup.PhoneKeyServer(prefs.azureRegion, onSaved = { key, region ->
+            runOnUiThread {
+                prefs.azureKey = key
+                prefs.azureRegion = region
+                InterpreterService.instance?.startListening()
+                dialog?.dismiss()
+                refresh()
+                Toast.makeText(this, "Azure key saved ✓", Toast.LENGTH_LONG).show()
+            }
+        })
+        val url = runCatching { server.start() }.getOrNull()
+        if (url == null) {
+            Toast.makeText(this, "The TV is not on a network: type the key instead", Toast.LENGTH_LONG).show()
+            askForKey()
+            return
+        }
+        val view = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(12), dp(24), dp(4))
+            addView(ImageView(context).apply {
+                setImageBitmap(org.signview.tv.setup.PhoneKeyServer.qr(url, dp(240)))
+                layoutParams = LinearLayout.LayoutParams(dp(240), dp(240))
+            })
+            addView(TextView(context).apply {
+                text = "1. Connect your phone to the same Wi-Fi as the TV.\n" +
+                    "2. Scan this code with the phone camera, or open:\n    ${url.substringBefore('?')}\n" +
+                    "3. Paste Key 1 from the Azure portal and tap Save.\n\nCode: ${server.code}"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                setPadding(0, dp(12), 0, 0)
+            })
+        }
+        dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Azure Speech key: enter it from your phone")
+            .setView(view)
+            .setNeutralButton("Type it on the TV") { _, _ -> askForKey() }
+            .setNegativeButton("Close", null)
+            .setOnDismissListener { server.stop() }
+            .show()
     }
 
     /** Key and region are typed (or pasted) here once; they stay on this device. */
@@ -157,8 +204,8 @@ class MainActivity : Activity() {
         captionsButton.text = "Captions: ${if (prefs.captions) "on" else "off"}"
         spellButton.text = "Words without a sign: " + if (prefs.spellUnknown) "spelled out letter by letter" else "captions only"
         val autoWorks = prefs.speechKey.isNotEmpty() || android.os.Build.VERSION.SDK_INT >= 34
-        keyButton.text = if (prefs.speechKey.isNotEmpty()) "Azure Speech: on ✓ (${prefs.speechRegion}) — change key"
-            else "Azure Speech key: not set (optional, better recognition)"
+        keyButton.text = if (prefs.speechKey.isNotEmpty()) "Azure Speech: on ✓ (${prefs.speechRegion}) — change key (from your phone)"
+            else "Azure Speech key: not set — add it from your phone (better recognition)"
         languageButton.text = "Meeting language: " + when (prefs.meetingLanguage) {
             "en" -> "English"; "fr" -> "French"; "ar" -> "Arabic"
             else -> if (autoWorks) "automatic" else "automatic (English or French only on this device; choose Arabic for Arabic)"
