@@ -41,7 +41,8 @@ object Problems {
         if (Build.VERSION.SDK_INT >= 30) {
             val am = context.getSystemService(ActivityManager::class.java)
             val exit = runCatching { am.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull() }.getOrNull()
-            if (exit != null && exit.reason in listOf(
+            val started = context.getSharedPreferences("signview", Context.MODE_PRIVATE).getLong("started", 0)
+            if (exit != null && exit.timestamp > started && exit.reason in listOf(
                     ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE,
                     ApplicationExitInfo.REASON_ANR, ApplicationExitInfo.REASON_LOW_MEMORY,
                     ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
@@ -59,5 +60,10 @@ object Problems {
         return parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }
 
-    fun clear(context: Context) { File(context.filesDir, FILE).delete() }
+    /** Called when the interpreter starts fine: older problems no longer matter. */
+    fun started(context: Context) {
+        File(context.filesDir, FILE).delete()
+        context.getSharedPreferences("signview", Context.MODE_PRIVATE).edit()
+            .putLong("started", System.currentTimeMillis()).apply()
+    }
 }

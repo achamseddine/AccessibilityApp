@@ -53,6 +53,7 @@ class InterpreterService : AccessibilityService(), SpeechListener {
             return
         }
         instance = this
+        Problems.started(this)
         avatar = runCatching {
             AvatarRenderer(this, panel.textureView, onSign = { clip -> panel.setGloss(clip?.label) }, onError = { e ->
                 Problems.record(this, "3D character stopped", e)
@@ -145,8 +146,10 @@ class InterpreterService : AccessibilityService(), SpeechListener {
     override fun onDestroy() {
         instance = null
         runCatching { engine?.stop() }
+        // Remove the window first, then free the 3D engine it draws with (see AvatarRenderer.destroy).
+        if (::panel.isInitialized) runCatching { panel.hide() }
         runCatching { avatar?.destroy() }
-        runCatching { panel.hide() }
+        avatar = null
         super.onDestroy()
     }
 }

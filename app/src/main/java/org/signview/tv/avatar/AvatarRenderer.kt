@@ -38,11 +38,13 @@ class AvatarRenderer(
         private const val FRAMED_HEIGHT = 3.0f
     }
 
+    private val uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
+
     // Fixed camera; the model is moved and scaled into its view (see frameModel).
     private val viewer = ModelViewer(
         textureView,
         Engine.create(),
-        UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK),
+        uiHelper,
         Manipulator.Builder()
             .targetPosition(0f, 0f, CENTER_Z)
             .orbitHomePosition(0f, 0f, CENTER_Z + CAMERA_DISTANCE)
@@ -174,10 +176,20 @@ class AvatarRenderer(
         choreographer.removeFrameCallback(this)
     }
 
+    private var destroyed = false
+
+    /**
+     * Frees the 3D engine. The view's surface must go first: the TextureView
+     * releases its swap chain through the engine when it leaves the window, and
+     * doing that after the engine is gone crashes the app.
+     */
     fun destroy() {
+        if (destroyed) return
+        destroyed = true
         stop()
-        viewer.destroyModel()
-        viewer.engine.destroy()
+        runCatching { uiHelper.detach() } // destroys the swap chain while the engine is alive
+        runCatching { viewer.destroyModel() }
+        runCatching { viewer.engine.destroy() }
     }
 
     override fun doFrame(frameTimeNanos: Long) {
