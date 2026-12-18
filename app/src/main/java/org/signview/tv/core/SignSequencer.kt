@@ -42,8 +42,8 @@ class SignSequencer(
     /** Playback speed for the current backlog. */
     @Synchronized
     fun speed(): Float = when {
-        queue.size <= 3 -> 1.0f
-        queue.size <= 8 -> 1.3f
-        else -> 1.6f
+        queue.size <= 2 -> 1.25f
+        queue.size <= 6 -> 1.6f
+        else -> 2.0f
     }
 }

@@ -39,6 +39,8 @@ class InterpreterService : AccessibilityService(), SpeechListener {
     private var avatar: AvatarRenderer? = null
     private var engine: SpeechEngine? = null
     private var lastFinal = ""
+    /** How many signs of the sentence being spoken are already queued (signed from partial results). */
+    private var signedSoFar = 0
 
     override fun onServiceConnected() {
         prefs = Prefs(this)
@@ -75,7 +77,7 @@ class InterpreterService : AccessibilityService(), SpeechListener {
         engine = if (BuildConfig.AZURE_SPEECH_KEY.isNotEmpty()) {
             AzureSpeechEngine(BuildConfig.AZURE_SPEECH_KEY, BuildConfig.AZURE_SPEECH_REGION, prefs.speechLocales, this)
         } else {
-            AndroidSpeechEngine(this, prefs.speechLocales, this)
+            AndroidSpeechEngine(this, prefs.speechLocales, this, languageChosen = prefs.meetingLanguage != "auto")
         }
         Log.i(TAG, "Listening with ${engine?.name}")
         runCatching { engine?.start() }.onFailure {
@@ -96,19 +98,33 @@ class InterpreterService : AccessibilityService(), SpeechListener {
     }
 
     override fun onPartial(text: String, language: String?) {
-        main.post { panel.setCaption(if (lastFinal.isEmpty()) text else "$lastFinal\n$text") }
+        main.post {
+            panel.setCaption(if (lastFinal.isEmpty()) text else "$lastFinal\n$text")
+            // Start signing before the sentence ends. The last word may still change, so wait for it.
+            val gloss = translate(text, language) ?: return@post
+            val stable = gloss.tokens.size - 1
+            if (stable > signedSoFar) {
+                avatar?.sequencer?.enqueue(gloss.copy(tokens = gloss.tokens.subList(signedSoFar, stable)))
+                signedSoFar = stable
+            }
+        }
     }
 
     override fun onFinal(text: String, language: String?) {
-        val gloss = runCatching { translator.translate(text, language) }
-            .onFailure { Problems.record(this, "Translation failed for: $text", it) }
-            .getOrNull() ?: return
         main.post {
             lastFinal = text
             panel.setCaption(text)
-            avatar?.sequencer?.enqueue(gloss)
+            val gloss = translate(text, language)
+            if (gloss != null && gloss.tokens.size > signedSoFar) {
+                avatar?.sequencer?.enqueue(gloss.copy(tokens = gloss.tokens.subList(signedSoFar, gloss.tokens.size)))
+            }
+            signedSoFar = 0
         }
     }
+
+    private fun translate(text: String, language: String?) = runCatching { translator.translate(text, language) }
+        .onFailure { Problems.record(this, "Translation failed for: $text", it) }
+        .getOrNull()
 
     override fun onState(state: ListenState, detail: String?) {
         val label = when (state) {

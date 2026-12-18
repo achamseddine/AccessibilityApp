@@ -67,6 +67,7 @@ class AvatarRenderer(
     private var previousTime = 0f
     private var fade = 1f
     private var lastFrame = 0L
+    private var lastRender = 0L
     private var running = false
     private var ready = false
     private val framing: JSONObject
@@ -82,6 +83,13 @@ class AvatarRenderer(
         viewer.view.apply {
             // A plain, calm background like a human interpreter's.
             blendMode = com.google.android.filament.View.BlendMode.OPAQUE
+            // Keep the GPU load low: the meeting app needs it too.
+            setShadowingEnabled(false)
+            antiAliasing = com.google.android.filament.View.AntiAliasing.FXAA
+            multiSampleAntiAliasingOptions = multiSampleAntiAliasingOptions.apply { enabled = false }
+            ambientOcclusionOptions = ambientOcclusionOptions.apply { enabled = false }
+            bloomOptions = bloomOptions.apply { enabled = false }
+            dynamicResolutionOptions = dynamicResolutionOptions.apply { enabled = true; minScale = 0.6f }
         }
         viewer.renderer.clearOptions = viewer.renderer.clearOptions.apply {
             clear = true
@@ -183,7 +191,11 @@ class AvatarRenderer(
                 applyBrows(current?.question == true) // before the skin update: brows may be joints
                 animator.updateBoneMatrices()
             }
-            viewer.render(frameTimeNanos)
+            // 30 frames a second is enough for signing and halves the GPU work.
+            if (frameTimeNanos - lastRender >= 30_000_000L) {
+                lastRender = frameTimeNanos
+                viewer.render(frameTimeNanos)
+            }
         } catch (e: Exception) {
             // Keep the service (and captions) alive if the 3D part fails.
             stop()

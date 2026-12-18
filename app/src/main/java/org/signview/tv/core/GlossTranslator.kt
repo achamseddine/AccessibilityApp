@@ -84,9 +84,10 @@ class GlossTranslator(private val lexicon: Lexicon) {
 
     /** "en-US" → "en"; no hint → guess from the script and the vocabulary. */
     private fun resolveLanguage(text: String, hint: String?): String {
-        val code = hint?.substringBefore('-')?.lowercase()
-        if (code != null && code in lexicon.languages) return code
+        // The script decides first: a recognizer label can be wrong.
         if (TextNormalizer.isArabic(text)) return "ar"
+        val code = hint?.substringBefore('-')?.lowercase()
+        if (code != null && code != "ar" && code in lexicon.languages) return code
         val scores = lexicon.languages.filterKeys { it != "ar" }.mapValues { (lang, lex) ->
             TextNormalizer.words(text, lang).count { it in lex.stopWords || it in lex.phrases }
         }

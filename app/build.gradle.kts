@@ -21,8 +21,8 @@ android {
         applicationId = "org.signview.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
         buildConfigField("String", "AZURE_SPEECH_KEY", "\"${localProps.getProperty("azure.speech.key", "")}\"")
         buildConfigField("String", "AZURE_SPEECH_REGION", "\"${localProps.getProperty("azure.speech.region", "")}\"")
     }

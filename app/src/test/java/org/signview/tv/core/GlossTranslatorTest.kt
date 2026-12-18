@@ -53,6 +53,13 @@ class GlossTranslatorTest {
     }
 
     @Test
+    fun arabic_text_wins_over_a_wrong_language_label() {
+        val g = translator.translate("وشكرًا للجميع", "en-US")
+        assertEquals("ar", g.language)
+        assertEquals(listOf(SignToken.Sign("THANK-YOU"), SignToken.Sign("ALL")), g.tokens)
+    }
+
+    @Test
     fun arabic_conjunction_prefix_and_hamza() {
         assertEquals(listOf(SignToken.Sign("THANK-YOU"), SignToken.Sign("ALL")), signs("وشكرًا للجميع", "ar"))
         assertEquals(listOf(SignToken.Sign("START")), signs("لنبدأ", "ar"))

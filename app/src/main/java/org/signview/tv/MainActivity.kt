@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var sizeButton: Button
     private lateinit var captionsButton: Button
     private lateinit var arabicButton: Button
+    private lateinit var languageButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,6 +58,12 @@ class MainActivity : Activity() {
             changed()
         }
         captionsButton = button { prefs.captions = !prefs.captions; changed() }
+        languageButton = button {
+            val all = listOf("auto", "en", "fr", "ar")
+            prefs.meetingLanguage = all[(all.indexOf(prefs.meetingLanguage) + 1) % all.size]
+            InterpreterService.instance?.startListening()
+            refresh()
+        }
         arabicButton = button {
             val all = Prefs.ARABIC_LOCALES
             prefs.arabicLocale = all[(all.indexOf(prefs.arabicLocale) + 1) % all.size]
@@ -111,7 +118,12 @@ class MainActivity : Activity() {
         sideButton.text = "Panel position: ${if (prefs.side == Prefs.Side.RIGHT) "bottom right" else "bottom left"}"
         sizeButton.text = "Panel size: ${prefs.size.label}"
         captionsButton.text = "Captions: ${if (prefs.captions) "on" else "off"}"
-        arabicButton.text = "Arabic speech: ${prefs.arabicLocale}"
+        val autoWorks = BuildConfig.AZURE_SPEECH_KEY.isNotEmpty() || android.os.Build.VERSION.SDK_INT >= 34
+        languageButton.text = "Meeting language: " + when (prefs.meetingLanguage) {
+            "en" -> "English"; "fr" -> "French"; "ar" -> "Arabic"
+            else -> if (autoWorks) "automatic" else "automatic (English or French only on this device; choose Arabic for Arabic)"
+        }
+        arabicButton.text = "Arabic dialect: ${prefs.arabicLocale}"
         val engine = if (BuildConfig.AZURE_SPEECH_KEY.isNotEmpty()) "Azure AI Speech (English, French, Arabic detected automatically)"
         else "the TV's built-in recognizer (add an Azure Speech key for automatic language switching)"
         status.text = "Speech: $engine"

@@ -28,7 +28,20 @@ class Prefs(context: Context) {
         get() = sp.getString("arabic", "ar-LB")!!
         set(v) = sp.edit().putString("arabic", v).apply()
 
-    val speechLocales: List<String> get() = listOf("en-US", "fr-FR", arabicLocale)
+    /**
+     * The language spoken in the meeting. "auto" works with Azure Speech or on
+     * Android 14+; older TVs' built-in recognizer hears one language at a time.
+     */
+    var meetingLanguage: String
+        get() = sp.getString("meeting", "auto")!!
+        set(v) = sp.edit().putString("meeting", v).apply()
+
+    /** All three languages, the chosen one first. */
+    val speechLocales: List<String> get() {
+        val all = listOf("en-US", "fr-FR", arabicLocale)
+        val first = when (meetingLanguage) { "en" -> "en-US"; "fr" -> "fr-FR"; "ar" -> arabicLocale; else -> null }
+        return if (first == null) all else listOf(first) + (all - first)
+    }
 
     companion object {
         val ARABIC_LOCALES = listOf("ar-LB", "ar-JO", "ar-SY", "ar-EG", "ar-SA", "ar-AE", "ar-MA")
