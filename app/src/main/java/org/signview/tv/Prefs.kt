@@ -8,7 +8,7 @@ class Prefs(context: Context) {
 
     enum class Side { RIGHT, LEFT }
     enum class Size(val widthFraction: Float, val label: String) {
-        SMALL(0.22f, "Small"), MEDIUM(0.28f, "Medium"), LARGE(0.36f, "Large")
+        SMALL(0.22f, "Small"), MEDIUM(0.28f, "Medium"), LARGE(0.36f, "Large"), EXTRA_LARGE(0.48f, "Extra large")
     }
 
     var side: Side

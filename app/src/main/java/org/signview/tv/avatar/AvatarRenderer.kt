@@ -93,7 +93,8 @@ class AvatarRenderer(
         }
         viewer.renderer.clearOptions = viewer.renderer.clearOptions.apply {
             clear = true
-            clearColor = floatArrayOf(0.79f, 0.83f, 0.88f, 1f)
+            // Dark slate (#2E3B4E; linear values): light hands stand out on it, as with a human interpreter.
+            clearColor = floatArrayOf(0.027f, 0.044f, 0.076f, 1f)
         }
     }
 
@@ -120,6 +121,12 @@ class AvatarRenderer(
         for (i in 0 until animator.animationCount) {
             clips[animator.getAnimationName(i)] = i
             durations[animator.getAnimationName(i)] = animator.getAnimationDuration(i)
+        }
+        // The hands move far from where they are in the model's rest pose, so the
+        // rest-pose bounds Filament uses for culling would hide them: draw everything.
+        val rm = viewer.engine.renderableManager
+        for (e in asset.renderableEntities) {
+            if (rm.hasComponent(e)) rm.setCulling(rm.getInstance(e), false)
         }
         browL = asset.getFirstEntityByName("BrowL").takeIf { it != 0 } ?: asset.getFirstEntityByName("brow.L")
         browR = asset.getFirstEntityByName("BrowR").takeIf { it != 0 } ?: asset.getFirstEntityByName("brow.R")

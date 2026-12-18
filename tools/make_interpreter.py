@@ -298,7 +298,7 @@ def signs():
     R0 = pose()
     S = {}
     S["IDLE"] = [(0, R0), (2, pose(r=dict(REST, flex=14), l=dict(REST, flex=14), head=(2, 0, 0))), (4, R0)]
-    wave = dict(flex=25, abd=60, twist=75, elbow=120, wtwist=0, hand="open")
+    wave = dict(flex=30, abd=25, twist=-10, elbow=140, wtwist=0, hand="open")  # beside the head, not out to the side
     S["HELLO"] = [(0, R0), (0.35, pose(r=wave)), (0.6, pose(r=dict(wave, wdev=18))),
                   (0.85, pose(r=dict(wave, wdev=-12))), (1.2, R0)]
     S["THANK-YOU"] = [(0, R0), (0.35, pose(r=dict(flex=20, abd=5, twist=-25, elbow=145, wtwist=150, hand="flat"))),
@@ -314,8 +314,8 @@ def signs():
                   (0.7, pose(r=sp(twist=-20, wtwist=90, hand="point"), l=base)), (1.0, R0)]
     S["FINISH"] = [(0, R0), (0.3, pose(r=sp(hand="open"), l=sp(hand="open"))),
                    (0.65, pose(r=sp(wtwist=90, hand="open"), l=sp(wtwist=90, hand="open"))), (0.95, R0)]
-    q = dict(flex=25, abd=30, twist=10, elbow=85, wtwist=-90, hand="open")
-    S["QUESTION"] = [(0, R0), (0.35, pose(r=q, l=q, head=(-4, 0, 6))), (0.8, pose(r=dict(q, abd=38), l=dict(q, abd=38), head=(-4, 0, 6))), (1.1, R0)]
+    q = dict(flex=25, abd=18, twist=10, elbow=100, wtwist=-90, hand="open")
+    S["QUESTION"] = [(0, R0), (0.35, pose(r=q, l=q, head=(-4, 0, 6))), (0.8, pose(r=dict(q, abd=26), l=dict(q, abd=26), head=(-4, 0, 6))), (1.1, R0)]
     S["YES"] = [(0, R0), (0.25, pose(r=sp(hand="S"))), (0.45, pose(r=sp(wflex=35, hand="S"), head=(10, 0, 0))),
                 (0.65, pose(r=sp(hand="S"))), (0.85, pose(r=sp(wflex=35, hand="S"), head=(10, 0, 0))), (1.1, R0)]
     S["NO"] = [(0, R0), (0.25, pose(r=sp(hand="point"))), (0.45, pose(r=sp(wdev=20, hand="point"), head=(0, 12, 0))),

@@ -48,7 +48,7 @@ class OverlayPanel(private val context: Context, private val prefs: Prefs) {
         addView(caption)
     }
     private val card = FrameLayout(context).apply {
-        background = rounded(Color.rgb(201, 212, 224), 18f)
+        background = rounded(Color.rgb(46, 59, 78), 18f)
         clipToOutline = true
         addView(textureView, FrameLayout.LayoutParams(-1, -1))
         addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(10), dp(10), 0, 0) })
@@ -76,7 +76,7 @@ class OverlayPanel(private val context: Context, private val prefs: Prefs) {
     /** Re-applies position, size and captions after a settings change. */
     fun relayout() {
         val width = panelWidth()
-        card.layoutParams = LinearLayout.LayoutParams(width, (width * 1.15f).toInt())
+        card.layoutParams = LinearLayout.LayoutParams(width, width) // square: room for the hands at the sides
         captionBox.layoutParams = LinearLayout.LayoutParams(width, -2).apply { topMargin = dp(8) }
         captionBox.visibility = if (prefs.captions) View.VISIBLE else View.GONE
         if (shown) wm.updateViewLayout(root, layoutParams())

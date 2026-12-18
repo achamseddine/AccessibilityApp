@@ -1,1 +1,1 @@
-{"top": -0.03, "height": 0.95, "browRaise": 0.045, "_note": "top/height: which part of the model height the camera shows, as fractions from the top (full-body character: about top 0.02, height 0.6). browRaise: how far the brow nodes move up for questions, in the brows' parent space."}
+{"top": 0.06, "height": 0.71, "browRaise": 0.045, "_note": "top/height: which part of the model height the camera shows, as fractions from the top (full-body character: about top 0.02, height 0.6). browRaise: how far the brow nodes move up for questions, in the brows' parent space."}
