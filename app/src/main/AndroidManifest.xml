@@ -11,8 +11,8 @@
 
     <application
         android:allowBackup="false"
-        android:banner="@drawable/banner"
-        android:icon="@drawable/ic_launcher"
+        android:banner="@drawable/banner_face"
+        android:icon="@drawable/ic_launcher_face"
         android:label="@string/app_name"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 

@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -66,7 +67,21 @@ class MainActivity : Activity() {
         }
         column.addView(text("Prototype: the signs are placeholders until they are recorded with Deaf International Sign signers. Captions stay on as a backup.", 14f, Color.rgb(154, 164, 178)))
         buttons.forEach { column.addView(it, column.childCount - 1) }
-        setContentView(ScrollView(this).apply { addView(column) })
+        // The interpreter character (docs/character-reference.png) beside the settings.
+        val portrait = ImageView(this).apply {
+            setImageResource(R.drawable.character_portrait)
+            scaleType = ImageView.ScaleType.FIT_END
+            adjustViewBounds = true
+            contentDescription = "The SignView interpreter"
+            setBackgroundColor(Color.rgb(201, 212, 224))
+        }
+        val screen = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.rgb(14, 17, 22))
+            addView(portrait, LinearLayout.LayoutParams(0, -1, 0.32f))
+            addView(ScrollView(this@MainActivity).apply { addView(column) }, LinearLayout.LayoutParams(0, -1, 0.68f))
+        }
+        setContentView(screen)
         micButton.requestFocus()
     }
 
