@@ -45,6 +45,7 @@ class InterpreterService : AccessibilityService(), SpeechListener {
     override fun onServiceConnected() {
         prefs = Prefs(this)
         translator = GlossTranslator(Lexicon.fromJson(assets.open("lexicon/is_lexicon.json").use { String(it.readBytes()) }))
+        translator.spellUnknown = prefs.spellUnknown
         panel = OverlayPanel(this, prefs)
         try {
             panel.show()
@@ -87,7 +88,10 @@ class InterpreterService : AccessibilityService(), SpeechListener {
         }
     }
 
-    fun applySettings() = main.post { panel.relayout() }
+    fun applySettings() = main.post {
+        translator.spellUnknown = prefs.spellUnknown
+        panel.relayout()
+    }
 
     /** Plays the sample lines without the microphone. */
     fun runDemo() {

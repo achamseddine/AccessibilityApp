@@ -494,6 +494,55 @@ def signs():
                             la=dict(TEMPLE, hand="O"), lb=sp(hand="open", wtwist=-90))
     S["RESULT"] = move(sp(hand="flat", wtwist=180, elbow=130), dict(palm_up, wtwist=-90, abd=12), la=palm_up)
 
+    # Frequent everyday concepts (third batch)
+    S["HAVE"] = tap(dict(CHEST, hand="bent", wtwist=60, abd=6), l=dict(CHEST, hand="bent", wtwist=60, abd=6),
+                    up=dict(CHEST, hand="bent", wtwist=60, abd=6, elbow=100))
+    S["LIKE"] = move(dict(CHEST, hand="open", wtwist=60), sp(hand="F", wtwist=60, elbow=100))
+    S["THING"] = [(0, R0), (0.3, pose(r=sp(hand="bent", wtwist=-90, abd=8))), (0.5, pose(r=sp(hand="bent", wtwist=-90, abd=20))),
+                  (0.7, pose(r=sp(hand="bent", wtwist=-90, abd=30))), (0.95, R0)]
+    S["USE"] = [(0, R0), (0.3, pose(r=sp(hand="U", wtwist=90, abd=12))), (0.5, pose(r=sp(hand="U", wtwist=90, abd=20, elbow=120))),
+                (0.7, pose(r=sp(hand="U", wtwist=90, abd=12))), (0.95, R0)]
+    S["SAME"] = move(sp(hand="point", abd=20, wtwist=-90), sp(hand="point", abd=4, wtwist=-90),
+                     la=sp(hand="point", abd=20, wtwist=-90), lb=sp(hand="point", abd=4, wtwist=-90))
+    S["DIFFERENT"] = move(sp(hand="point", abd=4, wtwist=-90), sp(hand="point", abd=30, wtwist=-90),
+                          la=sp(hand="point", abd=4, wtwist=-90), lb=sp(hand="point", abd=30, wtwist=-90))
+    S["FIND"] = move(sp(hand="open", wtwist=-90, elbow=90), sp(hand="F", wtwist=-90, elbow=125), la=palm_up)
+    S["KEEP"] = tap(sp(hand="V", wtwist=0, abd=6), l=sp(hand="V", wtwist=180, abd=6))
+    S["BAD"] = move(dict(CHIN, hand="flat"), sp(hand="flat", wtwist=-90, elbow=80))
+    S["LIVE"] = move(dict(CHEST, hand="L", elbow=100, abd=8), dict(CHEST, hand="L", elbow=125, abd=8),
+                     la=dict(CHEST, hand="L", elbow=100, abd=8), lb=dict(CHEST, hand="L", elbow=125, abd=8))
+    S["PART"] = move(dict(CHEST, hand="flat", wtwist=90, abd=4), dict(CHEST, hand="flat", wtwist=90, abd=20), la=palm_up)
+    S["NUMBER"] = tap(sp(hand="O", wtwist=180, abd=4), l=sp(hand="O", wtwist=0, abd=4),
+                      up=sp(hand="O", wtwist=0, abd=4))
+    S["MAN"] = tap(dict(TEMPLE, hand="flat", wtwist=90), up=dict(CHEST, hand="flat", wtwist=90))
+    S["WOMAN"] = move(dict(CHIN, abd=18, hand="A"), dict(CHEST, hand="open"))
+    S["HOME"] = tap(dict(CHIN, hand="O"), up=dict(CHIN, hand="O", abd=18))
+    S["FOOD"] = tap(dict(CHIN, hand="O", elbow=150))
+    S["BUY"] = move(dict(CHEST, hand="O", wtwist=180), sp(hand="O", wtwist=90, flex=35, elbow=85), la=palm_up)
+    S["TRY"] = move(sp(hand="S", wtwist=0, abd=10), sp(hand="S", wtwist=0, abd=10, flex=35, elbow=95),
+                    la=sp(hand="S", wtwist=0, abd=10), lb=sp(hand="S", wtwist=0, abd=10, flex=35, elbow=95))
+    S["FRIEND"] = tap(sp(hand="X", wtwist=180, abd=6), l=sp(hand="X", wtwist=0, abd=6),
+                      up=sp(hand="X", wtwist=0, abd=6))
+    S["REMEMBER"] = move(dict(TEMPLE, hand="A"), sp(hand="A", wtwist=90, elbow=110), lb=sp(hand="A", wtwist=90, elbow=105))
+    S["FORGET"] = move(dict(TEMPLE, hand="open"), dict(TEMPLE, hand="A", abd=40))
+    S["ONLY"] = [(0, R0), (0.3, pose(r=sp(hand="point", wtwist=180))), (0.55, pose(r=sp(hand="point", wtwist=90))), (0.9, R0)]
+    S["RULE"] = tap(dict(CHEST, hand="K", wtwist=180), l=dict(palm_up, wtwist=0))
+    S["SAFE"] = move(sp(hand="S", abd=4, wtwist=0), dict(CHEST, hand="S", abd=20, wtwist=90),
+                     la=sp(hand="S", abd=4, wtwist=0), lb=dict(CHEST, hand="S", abd=20, wtwist=90))
+    S["CAR"] = [(0, R0), (0.3, pose(r=sp(hand="S", abd=10, elbow=115), l=sp(hand="S", abd=10, elbow=105))),
+                (0.55, pose(r=sp(hand="S", abd=10, elbow=105), l=sp(hand="S", abd=10, elbow=115))),
+                (0.8, pose(r=sp(hand="S", abd=10, elbow=115), l=sp(hand="S", abd=10, elbow=105))), (1.05, R0)]
+    S["WALK"] = [(0, R0), (0.3, pose(r=sp(hand="flat", wtwist=0, elbow=100), l=sp(hand="flat", wtwist=0, elbow=115))),
+                 (0.55, pose(r=sp(hand="flat", wtwist=0, elbow=115), l=sp(hand="flat", wtwist=0, elbow=100))),
+                 (0.8, pose(r=sp(hand="flat", wtwist=0, elbow=100), l=sp(hand="flat", wtwist=0, elbow=115))), (1.05, R0)]
+    S["LONG"] = move(dict(CHEST, hand="point", abd=0), sp(hand="point", abd=30, elbow=80), la=dict(palm_up, wtwist=0))
+    S["HALF"] = tap(sp(hand="flat", wtwist=90, abd=6), l=dict(palm_up, wtwist=0))
+    S["FREE"] = move(dict(CHEST, hand="F", abd=4, wtwist=180), sp(hand="F", abd=30, wtwist=90),
+                     la=dict(CHEST, hand="F", abd=4, wtwist=180), lb=sp(hand="F", abd=30, wtwist=90))
+    S["GET"] = move(sp(hand="claw", wtwist=-90, flex=35, elbow=90), dict(CHEST, hand="S", wtwist=-90))
+    S["FEEL"] = tap(dict(CHEST, hand="K", wtwist=60), up=dict(CHEST, hand="K", wtwist=60, abd=16))
+    S["TRUE"] = move(dict(CHIN, hand="point", wtwist=90), sp(hand="point", wtwist=90, elbow=110))
+
     # Numbers 0-10: one hand up to 5, then a full left hand plus the right hand.
     num_hand = {0: "O", 1: "point", 2: "V", 3: "3", 4: "B", 5: "open"}
     five = sp(hand="open", wtwist=90, abd=20)

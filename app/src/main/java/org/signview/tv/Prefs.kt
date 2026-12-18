@@ -28,6 +28,11 @@ class Prefs(context: Context) {
         get() = sp.getString("arabic", "ar-LB")!!
         set(v) = sp.edit().putString("arabic", v).apply()
 
+    /** Fingerspell words that have no sign (instead of showing them in captions only). */
+    var spellUnknown: Boolean
+        get() = sp.getBoolean("spellUnknown", true)
+        set(v) = sp.edit().putBoolean("spellUnknown", v).apply()
+
     /** Azure Speech key and region, typed on the device (kept out of the APK and the repository). */
     var azureKey: String
         get() = sp.getString("azureKey", "")!!

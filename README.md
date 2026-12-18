@@ -100,10 +100,19 @@ When you change the model in Blender:
 
 ### Vocabulary
 
-About 100 concept signs (greetings, question words, people, time, actions, topics), numbers 0–10 (digits are
-signed one by one) and the A–Z alphabet: 133 clips. `assets/lexicon/is_lexicon.json` links about 1,000 English,
+About 130 concept signs (greetings, question words, people, time, actions, topics), numbers 0–10 (digits are
+signed one by one) and the A–Z alphabet: 165 clips. `assets/lexicon/is_lexicon.json` links about 2,700 English,
 470 French and 570 Arabic words and phrases (standard and Lebanese) to them. **All signs are hand-made
 placeholders** and must be reviewed and re-recorded with Deaf International Sign signers.
+
+**English: every word is handled.** Each word is either
+
+1. **signed**: found in the lexicon directly or through its word form (*plans*, *planning*, *planned* → PLAN);
+2. **dropped**: a function word that sign languages leave out (*the*, *of*, *is*, *very*, fillers like *um*);
+3. **spelled out** letter by letter, when it has no sign yet. Settings → *Words without a sign* turns this
+   off (the word then shows only in the captions).
+
+Measured on the 3,000 most frequent English words: 42% signed, 48% dropped, 10% spelled out.
 
 ### Clip contract
 

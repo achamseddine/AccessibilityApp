@@ -27,6 +27,12 @@ data class Gloss(val tokens: List<SignToken>, val isQuestion: Boolean, val langu
  */
 class GlossTranslator(private val lexicon: Lexicon) {
 
+    /**
+     * Spell out (fingerspell) words that have no sign, so no word is lost.
+     * Off: such words appear in the captions only.
+     */
+    @Volatile var spellUnknown: Boolean = true
+
     fun translate(text: String, languageHint: String?): Gloss {
         val language = resolveLanguage(text, languageHint)
         val lex = lexicon.languages[language] ?: return Gloss(emptyList(), false, language)
@@ -48,7 +54,8 @@ class GlossTranslator(private val lexicon: Lexicon) {
                 i++
                 continue
             }
-            if (w.normalized !in lex.stopWords && isName(w, i, language)) {
+            if (w.normalized !in lex.stopWords && !isStopForm(w.normalized, lex, language) &&
+                (isName(w, i, language) || (spellUnknown && language == "en" && isSpellable(w)))) {
                 tokens += SignToken.Fingerspell(TextNormalizer.stripAccents(w.original).uppercase())
             }
             i++
@@ -61,7 +68,11 @@ class GlossTranslator(private val lexicon: Lexicon) {
     ): Pair<String, Int>? {
         for (n in minOf(lex.longestPhrase, words.size - start) downTo 1) {
             val slice = words.subList(start, start + n).map { it.normalized }
-            val candidates = if (language == "ar") arabicCandidates(slice) else listOf(slice.joinToString(" "))
+            val candidates = when {
+                language == "ar" -> arabicCandidates(slice)
+                language == "en" && n == 1 -> englishForms(slice[0])
+                else -> listOf(slice.joinToString(" "))
+            }
             for (key in candidates) lex.phrases[key]?.let { return it to n }
         }
         return null
@@ -79,9 +90,41 @@ class GlossTranslator(private val lexicon: Lexicon) {
         return whole + stems
     }
 
+    /**
+     * The word plus its likely dictionary forms: plurals, -ing, -ed, -ly, -er, -est
+     * ("budgets" → "budget", "planning" → "plan", "decided" → "decide").
+     */
+    internal fun englishForms(w: String): List<String> {
+        val c = mutableListOf(w)
+        fun base(stem: String) {
+            c += stem
+            c += stem + "e"
+            if (stem.length > 2 && stem[stem.length - 1] == stem[stem.length - 2]) c += stem.dropLast(1)
+        }
+        if (w.length > 4 && w.endsWith("ies")) c += w.dropLast(3) + "y"
+        if (w.length > 3 && w.endsWith("es")) c += w.dropLast(2)
+        if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) c += w.dropLast(1)
+        if (w.length > 5 && w.endsWith("ing")) base(w.dropLast(3))
+        if (w.length > 4 && w.endsWith("ied")) c += w.dropLast(3) + "y"
+        if (w.length > 4 && w.endsWith("ed")) { base(w.dropLast(2)); c += w.dropLast(1) }
+        if (w.length > 4 && w.endsWith("ly")) c += w.dropLast(2)
+        if (w.length > 4 && w.endsWith("er")) { c += w.dropLast(2); c += w.dropLast(1) }
+        if (w.length > 5 && w.endsWith("est")) { c += w.dropLast(3); c += w.dropLast(2) }
+        return c
+    }
+
     private companion object {
         val ARABIC_ENDINGS = listOf("كم", "هم", "ها", "نا", "ك", "ي", "ه")
     }
+
+    /** A word with a Latin-script spelling the manual alphabet can show. */
+    private fun isSpellable(w: TextNormalizer.Word): Boolean {
+        val plain = TextNormalizer.stripAccents(w.original)
+        return plain.length in 2..14 && plain.all { it in 'a'..'z' || it in 'A'..'Z' }
+    }
+
+    private fun isStopForm(word: String, lex: LanguageLexicon, language: String): Boolean =
+        language == "en" && englishForms(word).any { it in lex.stopWords }
 
     private fun isName(w: TextNormalizer.Word, index: Int, language: String): Boolean {
         if (language == "ar" || TextNormalizer.isArabic(w.original)) return false

@@ -16,7 +16,7 @@ class GlossTranslatorTest {
     @Test
     fun english_sentence_keeps_signed_words_in_order() {
         assertEquals(
-            listOf(SignToken.Sign("HELLO"), SignToken.Sign("ALL"), SignToken.Sign("WELCOME"), SignToken.Sign("WEEK"), SignToken.Sign("MEETING")),
+            listOf(SignToken.Sign("HELLO"), SignToken.Sign("ALL"), SignToken.Sign("WELCOME"), SignToken.Sign("WE"), SignToken.Sign("WEEK"), SignToken.Sign("MEETING")),
             signs("Hello everyone, welcome to our weekly meeting.", "en-US"),
         )
     }
@@ -80,6 +80,25 @@ class GlossTranslatorTest {
     fun lebanese_arabic_and_word_endings() {
         assertEquals(listOf(SignToken.Sign("WHAT"), SignToken.Sign("NAME")), signs("شو اسمك؟", "ar"))
         assertEquals(listOf(SignToken.Sign("TOMORROW"), SignToken.Sign("MEETING")), signs("بكرا الاجتماع", "ar"))
+    }
+
+    @Test
+    fun english_word_forms_find_the_sign() {
+        assertEquals(listOf(SignToken.Sign("PLAN")), signs("planning", "en"))
+        assertEquals(listOf(SignToken.Sign("MONEY")), signs("budgets", "en"))
+        assertEquals(listOf(SignToken.Sign("DECIDE")), signs("decided", "en"))
+    }
+
+    @Test
+    fun every_english_content_word_is_signed_or_spelled() {
+        val g = translator.translate("the giraffe is in the office", "en")
+        assertEquals(listOf(SignToken.Fingerspell("GIRAFFE"), SignToken.Sign("OFFICE")), g.tokens)
+    }
+
+    @Test
+    fun spelling_can_be_turned_off() {
+        val t = GlossTranslator(lexicon).apply { spellUnknown = false }
+        assertEquals(listOf(SignToken.Sign("OFFICE")), t.translate("the giraffe is in the office", "en").tokens)
     }
 
     @Test
