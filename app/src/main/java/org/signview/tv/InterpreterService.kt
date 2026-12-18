@@ -41,15 +41,29 @@ class InterpreterService : AccessibilityService(), SpeechListener {
     private var lastFinal = ""
 
     override fun onServiceConnected() {
-        instance = this
         prefs = Prefs(this)
         translator = GlossTranslator(Lexicon.fromJson(assets.open("lexicon/is_lexicon.json").use { String(it.readBytes()) }))
         panel = OverlayPanel(this, prefs)
-        panel.show()
+        try {
+            panel.show()
+        } catch (e: Exception) {
+            Problems.record(this, "Could not show the interpreter window", e)
+            return
+        }
+        instance = this
         avatar = runCatching {
-            AvatarRenderer(this, panel.textureView) { clip -> panel.setGloss(clip?.label) }.also { it.start() }
-        }.onFailure { Log.e(TAG, "3D character failed to load", it) }.getOrNull()
-        startListening()
+            AvatarRenderer(this, panel.textureView, onSign = { clip -> panel.setGloss(clip?.label) }, onError = { e ->
+                Problems.record(this, "3D character stopped", e)
+                main.post { panel.setStatus("3D character stopped — captions only") }
+            }).also { it.start() }
+        }.onFailure {
+            Problems.record(this, "3D character failed to load", it)
+            panel.setStatus("3D character failed to load — captions only")
+        }.getOrNull()
+        runCatching { startListening() }.onFailure {
+            Problems.record(this, "Speech failed to start", it)
+            onState(ListenState.ERROR, it.message)
+        }
     }
 
     fun startListening() {
@@ -86,7 +100,9 @@ class InterpreterService : AccessibilityService(), SpeechListener {
     }
 
     override fun onFinal(text: String, language: String?) {
-        val gloss = translator.translate(text, language)
+        val gloss = runCatching { translator.translate(text, language) }
+            .onFailure { Problems.record(this, "Translation failed for: $text", it) }
+            .getOrNull() ?: return
         main.post {
             lastFinal = text
             panel.setCaption(text)
@@ -112,8 +128,8 @@ class InterpreterService : AccessibilityService(), SpeechListener {
 
     override fun onDestroy() {
         instance = null
-        engine?.stop()
-        avatar?.destroy()
+        runCatching { engine?.stop() }
+        runCatching { avatar?.destroy() }
         runCatching { panel.hide() }
         super.onDestroy()
     }

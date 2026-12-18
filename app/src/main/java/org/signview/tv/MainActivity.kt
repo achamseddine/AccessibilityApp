@@ -24,6 +24,7 @@ class MainActivity : Activity() {
 
     private lateinit var prefs: Prefs
     private lateinit var status: TextView
+    private lateinit var problem: TextView
     private lateinit var micButton: Button
     private lateinit var serviceButton: Button
     private lateinit var sideButton: Button
@@ -42,6 +43,7 @@ class MainActivity : Activity() {
         column.addView(text("SignView — meeting interpreter", 30f, bold = true))
         column.addView(text("Signs what is said in English, French or Arabic in International Sign, on top of your meeting.", 17f, Color.rgb(154, 164, 178)))
         status = text("", 17f, Color.rgb(245, 179, 66)).also { column.addView(it) }
+        problem = text("", 14f, Color.rgb(255, 138, 128)).also { column.addView(it) }
 
         micButton = button { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) }
         serviceButton = button { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -63,7 +65,7 @@ class MainActivity : Activity() {
         }
         button("Play a demo (no microphone needed)") {
             val s = InterpreterService.instance
-            if (s == null) toast("Turn on the interpreter first") else { s.runDemo(); toast("Demo playing on the interpreter panel") }
+            if (s == null) toast(if (serviceEnabled()) "The interpreter has stopped: turn it off and on in Accessibility" else "Turn on the interpreter first") else { s.runDemo(); toast("Demo playing on the interpreter panel") }
         }
         column.addView(text("Prototype: the signs are placeholders until they are recorded with Deaf International Sign signers. Captions stay on as a backup.", 14f, Color.rgb(154, 164, 178)))
         buttons.forEach { column.addView(it, column.childCount - 1) }
@@ -113,6 +115,19 @@ class MainActivity : Activity() {
         val engine = if (BuildConfig.AZURE_SPEECH_KEY.isNotEmpty()) "Azure AI Speech (English, French, Arabic detected automatically)"
         else "the TV's built-in recognizer (add an Azure Speech key for automatic language switching)"
         status.text = "Speech: $engine"
+
+        val stopped = on && InterpreterService.instance == null
+        val last = Problems.describe(this)
+        problem.text = buildString {
+            if (stopped) append("The interpreter is switched on but not running. In Accessibility, turn SignView off, then on again.\n\n")
+            if (last != null) append("Last problem (please send a photo of this):\n").append(last)
+        }
+        problem.visibility = if (problem.text.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        serviceButton.text = when {
+            stopped -> "2. Interpreter stopped — open Accessibility, turn it off and on"
+            on -> "2. Interpreter: on ✓ (open Accessibility to turn off)"
+            else -> "2. Turn on the interpreter (Accessibility → SignView)"
+        }
     }
 
     private fun serviceEnabled(): Boolean {

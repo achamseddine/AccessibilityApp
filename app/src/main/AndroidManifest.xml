@@ -9,7 +9,15 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
 
+    <!-- Android 11+: lets the app find the speech recognizer service. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
     <application
+        android:name=".SignViewApp"
         android:allowBackup="false"
         android:banner="@drawable/banner_face"
         android:icon="@drawable/ic_launcher_face"

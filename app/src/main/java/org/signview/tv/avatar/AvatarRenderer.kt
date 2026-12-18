@@ -25,6 +25,7 @@ class AvatarRenderer(
     context: Context,
     textureView: TextureView,
     private val onSign: (SignClip?) -> Unit,
+    private val onError: (Throwable) -> Unit = {},
 ) : Choreographer.FrameCallback {
 
     companion object {
@@ -170,16 +171,24 @@ class AvatarRenderer(
         val dt = if (lastFrame == 0L) 0f else ((frameTimeNanos - lastFrame) / 1e9f).coerceAtMost(0.1f)
         lastFrame = frameTimeNanos
 
-        if (!ready) ready = prepare()
-        val animator = viewer.animator
-        if (ready && animator != null) {
-            advance(dt * sequencer.speed())
-            animator.applyAnimation(currentIndex, currentTime)
-            if (fade < 1f && previousIndex >= 0) animator.applyCrossFade(previousIndex, previousTime, fade)
-            applyBrows(current?.question == true) // before the skin update: brows may be joints
-            animator.updateBoneMatrices()
+        try {
+            if (!ready) ready = prepare()
+            val animator = viewer.animator
+            if (ready && animator != null) {
+                advance(dt * sequencer.speed())
+                if (currentIndex >= 0) {
+                    animator.applyAnimation(currentIndex, currentTime)
+                    if (fade < 1f && previousIndex >= 0) animator.applyCrossFade(previousIndex, previousTime, fade)
+                }
+                applyBrows(current?.question == true) // before the skin update: brows may be joints
+                animator.updateBoneMatrices()
+            }
+            viewer.render(frameTimeNanos)
+        } catch (e: Exception) {
+            // Keep the service (and captions) alive if the 3D part fails.
+            stop()
+            onError(e)
         }
-        viewer.render(frameTimeNanos)
     }
 
     private fun advance(dt: Float) {
