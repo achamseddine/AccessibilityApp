@@ -1,5 +1,12 @@
 package org.signview.tv.speech
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Handler
+import android.os.Looper
 import com.microsoft.cognitiveservices.speech.AutoDetectSourceLanguageConfig
 import com.microsoft.cognitiveservices.speech.AutoDetectSourceLanguageResult
 import com.microsoft.cognitiveservices.speech.PropertyId
@@ -11,15 +18,15 @@ import com.microsoft.cognitiveservices.speech.audio.AudioConfig
 import com.microsoft.cognitiveservices.speech.audio.AudioInputStream
 import com.microsoft.cognitiveservices.speech.audio.AudioStreamFormat
 import com.microsoft.cognitiveservices.speech.audio.PushAudioInputStream
-import android.os.Handler
-import android.os.Looper
 import java.net.URI
 
 /**
  * Azure AI Speech: streaming recognition that switches between English, French and
  * Arabic on its own, sentence by sentence. Audio comes from our own [MicCapture].
+ * Reconnects by itself when the connection drops, and at once when the network returns.
  */
 class AzureSpeechEngine(
+    context: Context,
     private val key: String,
     private val region: String,
     private val locales: List<String>,
@@ -28,14 +35,46 @@ class AzureSpeechEngine(
 
     override val name = "Azure AI Speech"
 
+    private val main = Handler(Looper.getMainLooper())
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private var recognizer: SpeechRecognizer? = null
     private var push: PushAudioInputStream? = null
     private var mic: MicCapture? = null
-    private val main = Handler(Looper.getMainLooper())
     @Volatile private var running = false
+    private var retryDelayMs = 2000L
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            // Internet is back: reconnect now instead of waiting for the next retry.
+            main.post { if (running && recognizer == null) reconnect(0) }
+        }
+        override fun onLost(network: Network) {
+            main.post { if (running && !online()) listener.onState(ListenState.ERROR, "No internet — will reconnect by itself") }
+        }
+    }
 
     override fun start() {
         running = true
+        runCatching {
+            connectivity.registerNetworkCallback(
+                NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),
+                networkCallback,
+            )
+        }
+        connect()
+    }
+
+    private fun online(): Boolean = runCatching {
+        connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }.getOrDefault(true)
+
+    private fun connect() {
+        if (!running) return
+        if (!online()) {
+            listener.onState(ListenState.ERROR, "No internet — will reconnect by itself")
+            return // networkCallback.onAvailable reconnects
+        }
         listener.onState(ListenState.STARTING)
         // Switching language within a session needs the "universal v2" endpoint.
         val config = SpeechConfig.fromEndpoint(URI("wss://$region.stt.speech.microsoft.com/speech/universal/v2"), key)
@@ -46,6 +85,10 @@ class AzureSpeechEngine(
         val stream = AudioInputStream.createPushStream(AudioStreamFormat.getWaveFormatPCM(MicCapture.SAMPLE_RATE.toLong(), 16, 1))
         val rec = SpeechRecognizer(config, auto, AudioConfig.fromStreamInput(stream))
 
+        rec.sessionStarted.addEventListener { _, _ ->
+            retryDelayMs = 2000L
+            listener.onState(ListenState.LISTENING)
+        }
         rec.recognizing.addEventListener { _, e -> listener.onPartial(e.result.text, language(e.result)) }
         rec.recognized.addEventListener { _, e ->
             if (e.result.reason == ResultReason.RecognizedSpeech && e.result.text.isNotBlank()) {
@@ -53,9 +96,8 @@ class AzureSpeechEngine(
             }
         }
         rec.canceled.addEventListener { _, e ->
-            listener.onState(ListenState.ERROR, e.errorDetails?.take(120))
-            // Network drop or service hiccup: start again shortly.
-            if (running) main.postDelayed({ if (running) { stop(); start() } }, 3000)
+            listener.onState(ListenState.ERROR, explain(e.errorDetails ?: ""))
+            main.post { if (running) reconnect(retryDelayMs) }
         }
         rec.startContinuousRecognitionAsync()
 
@@ -67,24 +109,43 @@ class AzureSpeechEngine(
         recognizer = rec
         push = stream
         mic = capture
-        listener.onState(ListenState.LISTENING)
+    }
+
+    /** Tears the session down and starts a new one after [delayMs] (backing off up to 30 s). */
+    private fun reconnect(delayMs: Long) {
+        release()
+        main.removeCallbacksAndMessages(null)
+        main.postDelayed({ connect() }, delayMs)
+        retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
+    }
+
+    private fun explain(details: String): String = when {
+        "401" in details || "Authentication" in details -> "Azure key or region is wrong — check it in SignView settings"
+        "403" in details || "quota" in details.lowercase() -> "Azure free hours used up for this month, or key not allowed"
+        "WS_OPEN_ERROR" in details || "connection" in details.lowercase() -> "No connection to Azure — reconnecting…"
+        else -> details.take(100)
     }
 
     private fun language(r: SpeechRecognitionResult): String? =
         runCatching { AutoDetectSourceLanguageResult.fromResult(r).language }.getOrNull()
 
+    private fun release() {
+        mic?.stop()
+        mic = null
+        recognizer?.let { rec ->
+            // Stopping can block on a dead connection: do it off the main thread.
+            Thread { runCatching { rec.stopContinuousRecognitionAsync().get() }; runCatching { rec.close() } }.start()
+        }
+        recognizer = null
+        runCatching { push?.close() }
+        push = null
+    }
+
     override fun stop() {
         running = false
         main.removeCallbacksAndMessages(null)
-        mic?.stop()
-        mic = null
-        recognizer?.let {
-            runCatching { it.stopContinuousRecognitionAsync().get() }
-            it.close()
-        }
-        recognizer = null
-        push?.close()
-        push = null
+        runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
+        release()
         listener.onState(ListenState.STOPPED)
     }
 }

@@ -104,13 +104,13 @@ class AvatarRenderer(
         val engine = viewer.engine
         val sun = EntityManager.get().create()
         LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(1f, 0.98f, 0.95f).intensity(70_000f)
+            .color(1f, 0.98f, 0.95f).intensity(45_000f)
             .direction(-0.3f, -0.5f, -1f).castShadows(false)
             .build(engine, sun)
         viewer.scene.addEntity(sun)
         viewer.scene.indirectLight = IndirectLight.Builder()
             .irradiance(1, floatArrayOf(1f, 1f, 1f))
-            .intensity(32_000f)
+            .intensity(20_000f)
             .build(engine)
     }
 
