@@ -21,10 +21,34 @@ android {
         applicationId = "org.signview.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.7.1"
+        versionCode = 13
+        versionName = "0.8.0"
+        // TVs use ARM chips: leave out the PC (x86) copies of the native libraries.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "AZURE_SPEECH_KEY", "\"${localProps.getProperty("azure.speech.key", "")}\"")
         buildConfigField("String", "AZURE_SPEECH_REGION", "\"${localProps.getProperty("azure.speech.region", "")}\"")
+    }
+
+    // Release signing key, kept outside the repository. Set in local.properties:
+    //   signing.store=/path/to/signview-release.jks
+    //   signing.password=...
+    val store = localProps.getProperty("signing.store")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (store != null) create("release") {
+            storeFile = store
+            storePassword = localProps.getProperty("signing.password")
+            keyAlias = "signview"
+            keyPassword = localProps.getProperty("signing.password")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
     }
 
     buildFeatures { buildConfig = true }
@@ -36,7 +60,13 @@ android {
 
     androidResources { noCompress += "glb" }
 
-    packaging { jniLibs { useLegacyPackaging = false } }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+            // Azure's wake-word ("keyword spotting") add-on: not used by SignView.
+            excludes += listOf("**/libMicrosoft.CognitiveServices.Speech.extension.kws*.so")
+        }
+    }
 }
 
 kotlin {

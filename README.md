@@ -42,6 +42,26 @@ Needs JDK 17+ and the Android SDK (platform 35).
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
+### Release build (smaller)
+
+```bash
+./gradlew assembleRelease
+```
+
+The release build is about half the size: it holds only the ARM libraries TVs
+use, leaves out Azure's unused wake-word add-on, and removes unused code.
+To sign it with your own key, add to `local.properties`:
+
+```
+signing.store=/path/to/signview-release.jks
+signing.password=YOUR_PASSWORD
+```
+
+Without them it is signed with the debug key. Keep the key file safe: Android only
+installs an update over an app signed with the same key.
+
+A ready-made APK is in [`releases/SignView.apk`](releases/SignView.apk).
+
 ### Speech: Azure key (recommended)
 
 Without a key, the app uses the TV's built-in recognizer. That recognizer
@@ -64,7 +84,7 @@ azure.speech.region=westeurope
    ```
 
    ```bash
-   adb install app/build/outputs/apk/debug/app-debug.apk
+   adb install releases/SignView.apk
    ```
 
 3. Open **SignView** from the TV home screen, then:
