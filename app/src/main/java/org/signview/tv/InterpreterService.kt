@@ -130,7 +130,7 @@ class InterpreterService : AccessibilityService(), SpeechListener {
     override fun onState(state: ListenState, detail: String?) {
         val label = when (state) {
             ListenState.STARTING -> "Starting…"
-            ListenState.LISTENING -> "● Listening"
+            ListenState.LISTENING -> "● Listening" + (detail?.let { " · $it" } ?: "")
             ListenState.MIC_BUSY -> "Microphone in use by another app"
             ListenState.NO_PERMISSION -> "Allow the microphone in the SignView app"
             ListenState.ERROR -> "Speech problem: ${detail ?: "unknown"}"
