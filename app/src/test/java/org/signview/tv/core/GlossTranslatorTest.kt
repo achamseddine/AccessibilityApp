@@ -16,7 +16,7 @@ class GlossTranslatorTest {
     @Test
     fun english_sentence_keeps_signed_words_in_order() {
         assertEquals(
-            listOf(SignToken.Sign("HELLO"), SignToken.Sign("ALL"), SignToken.Sign("WELCOME"), SignToken.Sign("MEETING")),
+            listOf(SignToken.Sign("HELLO"), SignToken.Sign("ALL"), SignToken.Sign("WELCOME"), SignToken.Sign("WEEK"), SignToken.Sign("MEETING")),
             signs("Hello everyone, welcome to our weekly meeting.", "en-US"),
         )
     }
@@ -57,6 +57,34 @@ class GlossTranslatorTest {
         val g = translator.translate("وشكرًا للجميع", "en-US")
         assertEquals("ar", g.language)
         assertEquals(listOf(SignToken.Sign("THANK-YOU"), SignToken.Sign("ALL")), g.tokens)
+    }
+
+    @Test
+    fun digits_are_signed_one_by_one() {
+        assertEquals(listOf(SignToken.Sign("MEETING"), SignToken.Sign("NUM-3")), signs("meeting at 3", "en"))
+        assertEquals(listOf(SignToken.Sign("NUM-2"), SignToken.Sign("NUM-0"), SignToken.Sign("NUM-2"), SignToken.Sign("NUM-6")),
+            signs("2026", "en"))
+        assertEquals(listOf(SignToken.Sign("NUM-5")), signs("٥", "ar"))
+    }
+
+    @Test
+    fun wider_english_vocabulary() {
+        assertEquals(listOf(SignToken.Sign("WHAT"), SignToken.Sign("MONEY"), SignToken.Sign("NEXT"), SignToken.Sign("MONTH")),
+            signs("What is the budget for next month?", "en"))
+        assertEquals(listOf(SignToken.Sign("WE"), SignToken.Sign("NEED"), SignToken.Sign("SEND"), SignToken.Sign("DOCUMENT"), SignToken.Sign("TOMORROW")),
+            signs("We need to send the report tomorrow", "en"))
+        assertEquals(listOf(SignToken.Sign("SORRY"), SignToken.Sign("LATE")), signs("Sorry I'm late", "en").filter { it != SignToken.Sign("ME") })
+    }
+
+    @Test
+    fun lebanese_arabic_and_word_endings() {
+        assertEquals(listOf(SignToken.Sign("WHAT"), SignToken.Sign("NAME")), signs("شو اسمك؟", "ar"))
+        assertEquals(listOf(SignToken.Sign("TOMORROW"), SignToken.Sign("MEETING")), signs("بكرا الاجتماع", "ar"))
+    }
+
+    @Test
+    fun french_articles_are_not_numbers() {
+        assertEquals(listOf(SignToken.Sign("MEETING"), SignToken.Sign("TOMORROW")), signs("une réunion demain", "fr"))
     }
 
     @Test

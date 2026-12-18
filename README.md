@@ -98,6 +98,13 @@ When you change the model in Blender:
    - `browRaise`: how far the `brow.L` / `brow.R` bones move up for questions.
      Raised brows mark a question in sign languages.
 
+### Vocabulary
+
+About 100 concept signs (greetings, question words, people, time, actions, topics), numbers 0–10 (digits are
+signed one by one) and the A–Z alphabet: 133 clips. `assets/lexicon/is_lexicon.json` links about 1,000 English,
+470 French and 570 Arabic words and phrases (standard and Lebanese) to them. **All signs are hand-made
+placeholders** and must be reviewed and re-recorded with Deaf International Sign signers.
+
 ### Clip contract
 
 A character file must contain:

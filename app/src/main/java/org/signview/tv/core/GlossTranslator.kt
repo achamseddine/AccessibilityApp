@@ -42,6 +42,12 @@ class GlossTranslator(private val lexicon: Lexicon) {
                 continue
             }
             val w = words[i]
+            // Numbers written as digits ("2026", "٣") are signed digit by digit.
+            if (w.normalized.all { Character.isDigit(it) }) {
+                for (ch in w.normalized) tokens += SignToken.Sign("NUM-" + Character.getNumericValue(ch))
+                i++
+                continue
+            }
             if (w.normalized !in lex.stopWords && isName(w, i, language)) {
                 tokens += SignToken.Fingerspell(TextNormalizer.stripAccents(w.original).uppercase())
             }
@@ -64,7 +70,17 @@ class GlossTranslator(private val lexicon: Lexicon) {
     private fun arabicCandidates(slice: List<String>): List<String> {
         val first = TextNormalizer.arabicVariants(slice.first())
         val rest = slice.drop(1).joinToString(" ")
-        return first.map { if (rest.isEmpty()) it else "$it $rest" }
+        val whole = first.map { if (rest.isEmpty()) it else "$it $rest" }
+        if (slice.size > 1) return whole
+        // A single word may carry a possessive or object ending: اسمك → اسم, مشاريعنا → مشاريع.
+        val stems = first.flatMap { w ->
+            ARABIC_ENDINGS.filter { w.endsWith(it) && w.length - it.length >= 3 }.map { w.dropLast(it.length) }
+        }
+        return whole + stems
+    }
+
+    private companion object {
+        val ARABIC_ENDINGS = listOf("كم", "هم", "ها", "نا", "ك", "ي", "ه")
     }
 
     private fun isName(w: TextNormalizer.Word, index: Int, language: String): Boolean {
