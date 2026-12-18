@@ -1,0 +1,219 @@
+package org.signview.tv.avatar
+
+import android.content.Context
+import android.view.Choreographer
+import android.view.TextureView
+import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
+import com.google.android.filament.IndirectLight
+import com.google.android.filament.LightManager
+import com.google.android.filament.android.UiHelper
+import com.google.android.filament.utils.Manipulator
+import com.google.android.filament.utils.ModelViewer
+import com.google.android.filament.utils.Utils
+import org.json.JSONObject
+import org.signview.tv.core.SignClip
+import org.signview.tv.core.SignSequencer
+import java.nio.ByteBuffer
+
+/**
+ * Draws the 3D interpreter and plays sign clips from [sequencer], blending each
+ * clip into the next. The character file (assets/models/interpreter.glb) can be
+ * replaced by any character with the same clip names; see tools/.
+ */
+class AvatarRenderer(
+    context: Context,
+    textureView: TextureView,
+    private val onSign: (SignClip?) -> Unit,
+) : Choreographer.FrameCallback {
+
+    companion object {
+        init { Utils.init() }
+        private const val IDLE = "IDLE"
+        private const val CROSSFADE = 0.18f
+        private const val CAMERA_DISTANCE = 4f
+        private const val CENTER_Z = -4f
+        /** Height of the framed part of the body, in scene units (view height is ~3.3 at 45°). */
+        private const val FRAMED_HEIGHT = 3.0f
+    }
+
+    // Fixed camera; the model is moved and scaled into its view (see frameModel).
+    private val viewer = ModelViewer(
+        textureView,
+        Engine.create(),
+        UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK),
+        Manipulator.Builder()
+            .targetPosition(0f, 0f, CENTER_Z)
+            .orbitHomePosition(0f, 0f, CENTER_Z + CAMERA_DISTANCE)
+            .upVector(0f, 1f, 0f)
+            .viewport(1, 1)
+            .build(Manipulator.Mode.ORBIT),
+    )
+    private val choreographer = Choreographer.getInstance()
+    private val clips = HashMap<String, Int>()
+    private val durations = HashMap<String, Float>()
+    private var browL = 0
+    private var browR = 0
+    private var browBaseL: FloatArray? = null
+    private var browBaseR: FloatArray? = null
+
+    val sequencer = SignSequencer(hasClip = { it in clips })
+
+    private var current: SignClip? = null
+    private var currentIndex = -1
+    private var currentTime = 0f
+    private var previousIndex = -1
+    private var previousTime = 0f
+    private var fade = 1f
+    private var lastFrame = 0L
+    private var running = false
+    private var ready = false
+    private val framing: JSONObject
+
+    init {
+        val assets = context.assets
+        val glb = assets.open("models/interpreter.glb").use { it.readBytes() }
+        framing = runCatching { JSONObject(assets.open("models/interpreter.json").use { String(it.readBytes()) }) }
+            .getOrDefault(JSONObject())
+        viewer.loadModelGlb(ByteBuffer.wrap(glb))
+        frameModel()
+        addLights()
+        viewer.view.apply {
+            // A plain, calm background like a human interpreter's.
+            blendMode = com.google.android.filament.View.BlendMode.OPAQUE
+        }
+        viewer.renderer.clearOptions = viewer.renderer.clearOptions.apply {
+            clear = true
+            clearColor = floatArrayOf(0.79f, 0.83f, 0.88f, 1f)
+        }
+    }
+
+    private fun addLights() {
+        val engine = viewer.engine
+        val sun = EntityManager.get().create()
+        LightManager.Builder(LightManager.Type.DIRECTIONAL)
+            .color(1f, 0.98f, 0.95f).intensity(70_000f)
+            .direction(-0.3f, -0.5f, -1f).castShadows(false)
+            .build(engine, sun)
+        viewer.scene.addEntity(sun)
+        viewer.scene.indirectLight = IndirectLight.Builder()
+            .irradiance(1, floatArrayOf(1f, 1f, 1f))
+            .intensity(32_000f)
+            .build(engine)
+    }
+
+    /** Called once the model's data is ready: index the clips and find the brows. */
+    private fun prepare(): Boolean {
+        val asset = viewer.asset ?: return false
+        val animator = viewer.animator ?: return false
+        for (i in 0 until animator.animationCount) {
+            clips[animator.getAnimationName(i)] = i
+            durations[animator.getAnimationName(i)] = animator.getAnimationDuration(i)
+        }
+        browL = asset.getFirstEntityByName("BrowL")
+        browR = asset.getFirstEntityByName("BrowR")
+        val tm = viewer.engine.transformManager
+        if (browL != 0) browBaseL = FloatArray(16).also { tm.getTransform(tm.getInstance(browL), it) }
+        if (browR != 0) browBaseR = FloatArray(16).also { tm.getTransform(tm.getInstance(browR), it) }
+        return true
+    }
+
+    /**
+     * Scales and moves the model so the part of the body named in interpreter.json
+     * (fractions of the model height, from the top) fills the camera's view.
+     */
+    private fun frameModel() {
+        val asset = viewer.asset ?: return
+        val box = asset.boundingBox
+        val c = box.center
+        val he = box.halfExtent
+        val height = 2f * he[1]
+        val top = c[1] + he[1]
+        val from = framing.optDouble("top", 0.0).toFloat()
+        val part = framing.optDouble("height", 0.6).toFloat()
+        val regionCenterY = top - height * (from + part / 2f)
+        val s = FRAMED_HEIGHT / (height * part)
+        val m = floatArrayOf(
+            s, 0f, 0f, 0f,
+            0f, s, 0f, 0f,
+            0f, 0f, s, 0f,
+            -c[0] * s, -regionCenterY * s, CENTER_Z - c[2] * s, 1f,
+        )
+        val tm = viewer.engine.transformManager
+        tm.setTransform(tm.getInstance(asset.root), m)
+    }
+
+    fun start() {
+        if (running) return
+        running = true
+        lastFrame = 0L
+        choreographer.postFrameCallback(this)
+    }
+
+    fun stop() {
+        running = false
+        choreographer.removeFrameCallback(this)
+    }
+
+    fun destroy() {
+        stop()
+        viewer.destroyModel()
+        viewer.engine.destroy()
+    }
+
+    override fun doFrame(frameTimeNanos: Long) {
+        if (!running) return
+        choreographer.postFrameCallback(this)
+        val dt = if (lastFrame == 0L) 0f else ((frameTimeNanos - lastFrame) / 1e9f).coerceAtMost(0.1f)
+        lastFrame = frameTimeNanos
+
+        if (!ready) ready = prepare()
+        val animator = viewer.animator
+        if (ready && animator != null) {
+            advance(dt * sequencer.speed())
+            animator.applyAnimation(currentIndex, currentTime)
+            if (fade < 1f && previousIndex >= 0) animator.applyCrossFade(previousIndex, previousTime, fade)
+            animator.updateBoneMatrices()
+            applyBrows(current?.question == true)
+        }
+        viewer.render(frameTimeNanos)
+    }
+
+    private fun advance(dt: Float) {
+        currentTime += dt
+        if (fade < 1f) fade = (fade + dt / CROSSFADE).coerceAtMost(1f)
+        val name = current?.clip ?: IDLE
+        val length = durations[name] ?: 0f
+        val finished = currentIndex < 0 || (current != null && currentTime >= length)
+        val idleAndWaiting = current == null && sequencer.size() > 0
+        if (finished || idleAndWaiting) {
+            val next = sequencer.next()
+            play(next)
+        } else if (current == null && currentTime >= length && length > 0f) {
+            currentTime %= length // loop the idle clip
+        }
+    }
+
+    private fun play(next: SignClip?) {
+        val name = next?.clip ?: IDLE
+        val index = clips[name] ?: clips[IDLE] ?: return
+        previousIndex = currentIndex
+        previousTime = currentTime
+        currentIndex = index
+        currentTime = 0f
+        fade = if (previousIndex >= 0) 0f else 1f
+        if (next != current) onSign(next)
+        current = next
+    }
+
+    /** Raised eyebrows mark a question in sign languages (if the character has brow nodes). */
+    private fun applyBrows(raised: Boolean) {
+        val tm = viewer.engine.transformManager
+        for ((entity, base) in listOf(browL to browBaseL, browR to browBaseR)) {
+            if (entity == 0 || base == null) continue
+            val m = base.copyOf()
+            if (raised) m[13] += 0.012f
+            tm.setTransform(tm.getInstance(entity), m)
+        }
+    }
+}

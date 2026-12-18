@@ -1,0 +1,92 @@
+package org.signview.tv.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class GlossTranslatorTest {
+
+    private val lexicon = Lexicon.fromJson(File("src/main/assets/lexicon/is_lexicon.json").readText())
+    private val translator = GlossTranslator(lexicon)
+
+    private fun signs(text: String, lang: String?) = translator.translate(text, lang).tokens
+
+    @Test
+    fun english_sentence_keeps_signed_words_in_order() {
+        assertEquals(
+            listOf(SignToken.Sign("HELLO"), SignToken.Sign("ALL"), SignToken.Sign("WELCOME"), SignToken.Sign("MEETING")),
+            signs("Hello everyone, welcome to our weekly meeting.", "en-US"),
+        )
+    }
+
+    @Test
+    fun english_contraction_phrase() {
+        assertEquals(listOf(SignToken.Sign("START"), SignToken.Sign("MEETING")), signs("Let's start the meeting", "en"))
+    }
+
+    @Test
+    fun french_with_accents_elision_and_a_name() {
+        val g = translator.translate("Bonjour à tous. Commençons la réunion avec le projet de Karim.", "fr-FR")
+        assertEquals(
+            listOf(
+                SignToken.Sign("HELLO"), SignToken.Sign("ALL"), SignToken.Sign("START"),
+                SignToken.Sign("MEETING"), SignToken.Sign("WORK"), SignToken.Fingerspell("KARIM"),
+            ),
+            g.tokens,
+        )
+        assertFalse(g.isQuestion)
+    }
+
+    @Test
+    fun french_multi_word_phrase() {
+        assertEquals(listOf(SignToken.Sign("PLEASE")), signs("s'il vous plaît", "fr"))
+        assertEquals(listOf(SignToken.Sign("TODAY")), signs("aujourd’hui", "fr"))
+    }
+
+    @Test
+    fun arabic_with_diacritics_and_prefixes() {
+        val g = translator.translate("هل لديكم أي سؤال حول الاجتماع؟", "ar-SA")
+        assertEquals(listOf(SignToken.Sign("YOU"), SignToken.Sign("QUESTION"), SignToken.Sign("MEETING")), g.tokens)
+        assertTrue(g.isQuestion)
+    }
+
+    @Test
+    fun arabic_conjunction_prefix_and_hamza() {
+        assertEquals(listOf(SignToken.Sign("THANK-YOU"), SignToken.Sign("ALL")), signs("وشكرًا للجميع", "ar"))
+        assertEquals(listOf(SignToken.Sign("START")), signs("لنبدأ", "ar"))
+    }
+
+    @Test
+    fun question_detected_from_question_word_without_mark() {
+        assertTrue(translator.translate("Does anyone have a question so far", "en").isQuestion)
+        assertTrue(translator.translate("Est-ce que vous avez compris", "fr").isQuestion)
+    }
+
+    @Test
+    fun language_guessed_when_no_hint() {
+        assertEquals("ar", translator.translate("شكرا", null).language)
+        assertEquals("fr", translator.translate("merci pour la réunion", null).language)
+        assertEquals("en", translator.translate("thanks for the meeting", null).language)
+    }
+
+    @Test
+    fun repeated_sign_not_doubled_and_label() {
+        val g = translator.translate("Thanks, thank you!", "en")
+        assertEquals(listOf(SignToken.Sign("THANK-YOU")), g.tokens)
+        assertEquals("THANK-YOU", g.label())
+    }
+
+    @Test
+    fun sequencer_spells_names_and_trims_backlog() {
+        val clips = setOf("HELLO", "FS_K", "FS_A", "FS_R", "FS_I", "FS_M")
+        val seq = SignSequencer({ it in clips }, maxQueue = 8, keepAfterTrim = 4)
+        seq.enqueue(Gloss(listOf(SignToken.Sign("HELLO"), SignToken.Sign("UNKNOWN"), SignToken.Fingerspell("KARIM")), false, "en"))
+        assertEquals(6, seq.size())
+        assertEquals("HELLO", seq.next()?.clip)
+        assertEquals("FS_K", seq.next()?.clip)
+        repeat(3) { seq.enqueue(Gloss(listOf(SignToken.Fingerspell("KARIM")), false, "en")) }
+        assertEquals(4, seq.size())
+    }
+}

@@ -1,0 +1,81 @@
+{
+  "_note": "Words and phrases mapped to International Sign concept ids. Each id must match a clip in the 3D character (models/interpreter.glb). Placeholder vocabulary for the prototype; to be reviewed with Deaf IS signers.",
+  "en": {
+    "phrases": {
+      "hello": "HELLO", "hi": "HELLO", "hey": "HELLO", "good morning": "HELLO", "good afternoon": "HELLO",
+      "thank you": "THANK-YOU", "thanks": "THANK-YOU",
+      "welcome": "WELCOME",
+      "meeting": "MEETING", "meetings": "MEETING", "call": "MEETING", "sync": "MEETING",
+      "start": "START", "begin": "START", "starting": "START", "let s start": "START", "let s begin": "START",
+      "finish": "FINISH", "end": "FINISH", "done": "FINISH", "finished": "FINISH", "wrap up": "FINISH",
+      "question": "QUESTION", "questions": "QUESTION",
+      "yes": "YES", "yeah": "YES", "agree": "YES",
+      "no": "NO", "not": "NO", "don t": "NO",
+      "good": "GOOD", "great": "GOOD", "fine": "GOOD", "well done": "GOOD", "excellent": "GOOD",
+      "please": "PLEASE",
+      "understand": "UNDERSTAND", "understood": "UNDERSTAND", "clear": "UNDERSTAND",
+      "time": "TIME", "minutes": "TIME", "hour": "TIME",
+      "today": "TODAY", "now": "TODAY",
+      "you": "YOU", "your": "YOU",
+      "i": "ME", "me": "ME", "my": "ME",
+      "we": "ALL", "everyone": "ALL", "everybody": "ALL", "all": "ALL", "team": "ALL",
+      "work": "WORK", "project": "WORK", "projects": "WORK", "update": "WORK", "updates": "WORK", "task": "WORK",
+      "help": "HELP", "support": "HELP",
+      "again": "AGAIN", "repeat": "AGAIN"
+    },
+    "stop": ["a", "an", "the", "to", "of", "and", "or", "for", "with", "on", "in", "at", "is", "are", "was", "be", "been", "it", "this", "that", "so", "s", "let", "do", "does", "did", "have", "has", "will", "would", "can", "could", "just", "very", "really", "any", "some", "from", "about", "as", "by", "far", "far", "um", "uh", "okay", "ok", "our", "weekly"],
+    "question_words": ["what", "who", "where", "when", "why", "how", "do", "does", "did", "is", "are", "can", "could", "would", "should", "any"]
+  },
+  "fr": {
+    "phrases": {
+      "bonjour": "HELLO", "salut": "HELLO", "bonsoir": "HELLO",
+      "merci": "THANK-YOU", "merci beaucoup": "THANK-YOU",
+      "bienvenue": "WELCOME",
+      "reunion": "MEETING", "reunions": "MEETING", "appel": "MEETING",
+      "commencer": "START", "commencons": "START", "debut": "START", "commence": "START", "demarrer": "START",
+      "finir": "FINISH", "fin": "FINISH", "termine": "FINISH", "terminer": "FINISH", "finissons": "FINISH",
+      "question": "QUESTION", "questions": "QUESTION",
+      "oui": "YES", "d accord": "YES",
+      "non": "NO", "pas": "NO",
+      "bien": "GOOD", "bon": "GOOD", "bonne": "GOOD", "super": "GOOD", "excellent": "GOOD", "bravo": "GOOD",
+      "s il vous plait": "PLEASE", "s il te plait": "PLEASE",
+      "comprendre": "UNDERSTAND", "compris": "UNDERSTAND", "comprenez": "UNDERSTAND", "clair": "UNDERSTAND",
+      "temps": "TIME", "heure": "TIME", "minutes": "TIME",
+      "aujourd hui": "TODAY", "maintenant": "TODAY",
+      "vous": "YOU", "tu": "YOU", "votre": "YOU",
+      "je": "ME", "moi": "ME", "mon": "ME", "ma": "ME",
+      "nous": "ALL", "tous": "ALL", "tout le monde": "ALL", "equipe": "ALL",
+      "travail": "WORK", "projet": "WORK", "projets": "WORK", "nouvelles": "WORK", "tache": "WORK",
+      "aide": "HELP", "aider": "HELP",
+      "encore": "AGAIN", "repeter": "AGAIN"
+    },
+    "stop": ["le", "la", "les", "l", "un", "une", "des", "de", "du", "d", "a", "au", "aux", "et", "ou", "en", "dans", "sur", "pour", "avec", "est", "sont", "c", "ce", "cette", "qu", "que", "il", "elle", "on", "y", "ne", "n", "se", "s", "par", "plus", "tres", "alors", "donc", "euh", "notre", "nos"],
+    "question_words": ["est ce", "qui", "quoi", "ou", "quand", "pourquoi", "comment", "quel", "quelle", "avez", "y a t il"]
+  },
+  "ar": {
+    "phrases": {
+      "مرحبا": "HELLO", "السلام عليكم": "HELLO", "اهلا": "HELLO", "صباح الخير": "HELLO", "مساء الخير": "HELLO",
+      "شكرا": "THANK-YOU", "شكرا لكم": "THANK-YOU", "شكرا جزيلا": "THANK-YOU",
+      "اهلا وسهلا": "WELCOME", "مرحبا بكم": "WELCOME", "اهلا بكم": "WELCOME",
+      "اجتماع": "MEETING", "اجتماعنا": "MEETING", "اجتماعات": "MEETING",
+      "نبدا": "START", "لنبدا": "START", "بدايه": "START", "نبدأ": "START",
+      "انتهي": "FINISH", "نهايه": "FINISH", "ننهي": "FINISH", "انتهينا": "FINISH",
+      "سؤال": "QUESTION", "اسئله": "QUESTION",
+      "نعم": "YES", "ايوه": "YES", "موافق": "YES",
+      "لا": "NO", "ليس": "NO",
+      "جيد": "GOOD", "ممتاز": "GOOD", "رائع": "GOOD", "احسنتم": "GOOD",
+      "من فضلك": "PLEASE", "لو سمحت": "PLEASE", "رجاء": "PLEASE",
+      "افهم": "UNDERSTAND", "فهمت": "UNDERSTAND", "واضح": "UNDERSTAND",
+      "وقت": "TIME", "ساعه": "TIME", "دقائق": "TIME",
+      "اليوم": "TODAY", "الان": "TODAY",
+      "انت": "YOU", "انتم": "YOU", "لديكم": "YOU", "لديك": "YOU",
+      "انا": "ME",
+      "نحن": "ALL", "الجميع": "ALL", "كل": "ALL", "الفريق": "ALL", "فريق": "ALL",
+      "عمل": "WORK", "مشروع": "WORK", "مشاريع": "WORK", "تحديثات": "WORK",
+      "مساعده": "HELP", "ساعد": "HELP", "ساعدوني": "HELP",
+      "مره اخري": "AGAIN", "اعد": "AGAIN"
+    },
+    "stop": ["في", "من", "الي", "علي", "عن", "مع", "هذا", "هذه", "ذلك", "و", "او", "ثم", "قد", "هو", "هي", "ان", "اي", "حتي", "يا", "ما"],
+    "question_words": ["هل", "ماذا", "من", "اين", "متي", "لماذا", "كيف", "ما"]
+  }
+}

@@ -1,0 +1,145 @@
+package org.signview.tv
+
+import android.Manifest
+import android.app.Activity
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.Bundle
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+/** Set-up screen, used with the TV remote. */
+class MainActivity : Activity() {
+
+    private lateinit var prefs: Prefs
+    private lateinit var status: TextView
+    private lateinit var micButton: Button
+    private lateinit var serviceButton: Button
+    private lateinit var sideButton: Button
+    private lateinit var sizeButton: Button
+    private lateinit var captionsButton: Button
+    private lateinit var arabicButton: Button
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(64), dp(40), dp(64), dp(40))
+            setBackgroundColor(Color.rgb(14, 17, 22))
+        }
+        column.addView(text("SignView — meeting interpreter", 30f, bold = true))
+        column.addView(text("Signs what is said in English, French or Arabic in International Sign, on top of your meeting.", 17f, Color.rgb(154, 164, 178)))
+        status = text("", 17f, Color.rgb(245, 179, 66)).also { column.addView(it) }
+
+        micButton = button { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) }
+        serviceButton = button { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        sideButton = button {
+            prefs.side = if (prefs.side == Prefs.Side.RIGHT) Prefs.Side.LEFT else Prefs.Side.RIGHT
+            changed()
+        }
+        sizeButton = button {
+            val all = Prefs.Size.entries
+            prefs.size = all[(prefs.size.ordinal + 1) % all.size]
+            changed()
+        }
+        captionsButton = button { prefs.captions = !prefs.captions; changed() }
+        arabicButton = button {
+            val all = Prefs.ARABIC_LOCALES
+            prefs.arabicLocale = all[(all.indexOf(prefs.arabicLocale) + 1) % all.size]
+            InterpreterService.instance?.startListening()
+            refresh()
+        }
+        button("Play a demo (no microphone needed)") {
+            val s = InterpreterService.instance
+            if (s == null) toast("Turn on the interpreter first") else { s.runDemo(); toast("Demo playing on the interpreter panel") }
+        }
+        column.addView(text("Prototype: the signs are placeholders until they are recorded with Deaf International Sign signers. Captions stay on as a backup.", 14f, Color.rgb(154, 164, 178)))
+        buttons.forEach { column.addView(it, column.childCount - 1) }
+        setContentView(ScrollView(this).apply { addView(column) })
+        micButton.requestFocus()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        InterpreterService.instance?.startListening()
+        refresh()
+    }
+
+    private fun changed() {
+        InterpreterService.instance?.applySettings()
+        refresh()
+    }
+
+    private fun refresh() {
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val on = serviceEnabled()
+        micButton.text = if (mic) "1. Microphone: allowed ✓" else "1. Allow the microphone"
+        serviceButton.text = if (on) "2. Interpreter: on ✓ (open Accessibility to turn off)" else "2. Turn on the interpreter (Accessibility → SignView)"
+        sideButton.text = "Panel position: ${if (prefs.side == Prefs.Side.RIGHT) "bottom right" else "bottom left"}"
+        sizeButton.text = "Panel size: ${prefs.size.label}"
+        captionsButton.text = "Captions: ${if (prefs.captions) "on" else "off"}"
+        arabicButton.text = "Arabic speech: ${prefs.arabicLocale}"
+        val engine = if (BuildConfig.AZURE_SPEECH_KEY.isNotEmpty()) "Azure AI Speech (English, French, Arabic detected automatically)"
+        else "the TV's built-in recognizer (add an Azure Speech key for automatic language switching)"
+        status.text = "Speech: $engine"
+    }
+
+    private fun serviceEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        val me = ComponentName(this, InterpreterService::class.java)
+        return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
+    }
+
+    private val buttons = mutableListOf<Button>()
+
+    private fun button(label: String = "", onClick: () -> Unit): Button = Button(this).apply {
+        text = label
+        isAllCaps = false
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        setTextColor(Color.WHITE)
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        setPadding(dp(20), dp(14), dp(20), dp(14))
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), box(Color.rgb(42, 34, 19), Color.rgb(245, 179, 66)))
+            addState(intArrayOf(), box(Color.rgb(28, 36, 48), Color.TRANSPARENT))
+        }
+        isFocusable = true
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        buttons += this
+    }
+
+    private fun box(fill: Int, stroke: Int) = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dp(12).toFloat()
+        setStroke(dp(3), stroke)
+    }
+
+    private fun text(s: String, sp: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(this).apply {
+        text = s
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        setTextColor(color)
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(0, dp(8), 0, dp(8))
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+}

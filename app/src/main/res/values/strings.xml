@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SignView</string>
+    <string name="service_name">SignView interpreter</string>
+    <string name="service_description">Shows a 3D interpreter in a corner of the screen that signs what people say in the room (English, French or Arabic) in International Sign, with captions. It listens through the TV microphone. Audio is processed live and not recorded.</string>
+</resources>
