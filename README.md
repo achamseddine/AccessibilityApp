@@ -152,6 +152,26 @@ A word that has no sign yet shows only in the captions: Arabic words are not fin
 On the 1,000 most frequent Arabic words (news text): 34% signed, 58% dropped, 9% captions only,
 mostly names and places.
 
+### Characters
+
+Settings → **Character** switches between two characters that share the same skeleton and sign clips:
+
+- **Interpreter** (`models/interpreter.glb`): the adult character.
+- **Nour** (`models/nour.glb`): a friendly, cartoon-style young guide for children's sessions, with
+  big eyes and brows, a plain teal hoodie and five-finger hands.
+
+Nour is built in Blender from code, on the interpreter's skeleton, then given the sign clips:
+
+```bash
+blender -b -P tools/make_nour.py -- art/Sign_Interpreter_Prototype.glb /tmp/Nour.glb
+```
+
+```bash
+python3 tools/retarget.py /tmp/Nour.glb app/src/main/assets/models/nour.glb
+```
+
+(`pip install bpy` gives Blender as a Python module: run `make_nour.py` with that Python instead of `blender -b -P`.)
+
 ### Clip contract
 
 A character file must contain:

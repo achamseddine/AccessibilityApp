@@ -28,6 +28,11 @@ class Prefs(context: Context) {
         get() = sp.getString("arabic", "ar-LB")!!
         set(v) = sp.edit().putString("arabic", v).apply()
 
+    /** Which 3D character signs: "interpreter" (adult) or "nour" (child-friendly). */
+    var character: String
+        get() = sp.getString("character", "interpreter")!!
+        set(v) = sp.edit().putString("character", v).apply()
+
     /** Fingerspell words that have no sign (instead of showing them in captions only). */
     var spellUnknown: Boolean
         get() = sp.getBoolean("spellUnknown", true)

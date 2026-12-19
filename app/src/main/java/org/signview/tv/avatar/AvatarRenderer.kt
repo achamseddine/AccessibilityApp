@@ -24,6 +24,7 @@ import java.nio.ByteBuffer
 class AvatarRenderer(
     context: Context,
     textureView: TextureView,
+    initialCharacter: String = DEFAULT_CHARACTER,
     private val onSign: (SignClip?) -> Unit,
     private val onError: (Throwable) -> Unit = {},
 ) : Choreographer.FrameCallback {
@@ -31,6 +32,8 @@ class AvatarRenderer(
     companion object {
         init { Utils.init() }
         private const val IDLE = "IDLE"
+        /** Character files in assets/models: <name>.glb with framing in <name>.json. */
+        const val DEFAULT_CHARACTER = "interpreter"
         private const val CROSSFADE = 0.18f
         private const val CAMERA_DISTANCE = 4f
         private const val CENTER_Z = -4f
@@ -72,15 +75,12 @@ class AvatarRenderer(
     private var lastRender = 0L
     private var running = false
     private var ready = false
-    private val framing: JSONObject
+    private var framing = JSONObject()
+    private val assets = context.assets
+    private var character: String? = null
 
     init {
-        val assets = context.assets
-        val glb = assets.open("models/interpreter.glb").use { it.readBytes() }
-        framing = runCatching { JSONObject(assets.open("models/interpreter.json").use { String(it.readBytes()) }) }
-            .getOrDefault(JSONObject())
-        viewer.loadModelGlb(ByteBuffer.wrap(glb))
-        frameModel()
+        load(initialCharacter)
         addLights()
         viewer.view.apply {
             // A plain, calm background like a human interpreter's.
@@ -115,6 +115,26 @@ class AvatarRenderer(
     }
 
     private var browRaise = 0.012f
+
+    /** Switches to another character; the signs waiting in the queue carry on. */
+    fun setCharacter(name: String) {
+        if (name != character) load(name)
+    }
+
+    private fun load(name: String) {
+        val file = if (runCatching { assets.open("models/$name.glb").close() }.isSuccess) name else DEFAULT_CHARACTER
+        val glb = assets.open("models/$file.glb").use { it.readBytes() }
+        framing = runCatching { JSONObject(assets.open("models/$file.json").use { String(it.readBytes()) }) }
+            .getOrDefault(JSONObject())
+        viewer.loadModelGlb(ByteBuffer.wrap(glb)) // frees the previous character first
+        clips.clear()
+        durations.clear()
+        ready = false
+        browL = 0; browR = 0; browBaseL = null; browBaseR = null
+        current = null; currentIndex = -1; previousIndex = -1; fade = 1f
+        frameModel()
+        character = file
+    }
 
     /** Called once the model's data is ready: index the clips and find the brows. */
     private fun prepare(): Boolean {

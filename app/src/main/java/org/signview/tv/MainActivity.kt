@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var languageButton: Button
     private lateinit var keyButton: Button
     private lateinit var spellButton: Button
+    private lateinit var characterButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +61,10 @@ class MainActivity : Activity() {
             changed()
         }
         captionsButton = button { prefs.captions = !prefs.captions; changed() }
+        characterButton = button {
+            prefs.character = if (prefs.character == "nour") "interpreter" else "nour"
+            changed()
+        }
         spellButton = button { prefs.spellUnknown = !prefs.spellUnknown; changed() }
         keyButton = button { keyFromPhone() }
         languageButton = button {
@@ -202,6 +207,7 @@ class MainActivity : Activity() {
         sideButton.text = "Panel position: ${if (prefs.side == Prefs.Side.RIGHT) "bottom right" else "bottom left"}"
         sizeButton.text = "Panel size: ${prefs.size.label}"
         captionsButton.text = "Captions: ${if (prefs.captions) "on" else "off"}"
+        characterButton.text = "Character: " + if (prefs.character == "nour") "Nour (friendly, for children)" else "Interpreter (adult)"
         spellButton.text = "Words without a sign: " + if (prefs.spellUnknown) "spelled out letter by letter" else "captions only"
         val autoWorks = prefs.speechKey.isNotEmpty() || android.os.Build.VERSION.SDK_INT >= 34
         keyButton.text = if (prefs.speechKey.isNotEmpty()) "Azure Speech: on ✓ (${prefs.speechRegion}) — change key (from your phone)"

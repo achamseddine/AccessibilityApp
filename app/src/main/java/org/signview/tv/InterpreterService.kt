@@ -56,7 +56,7 @@ class InterpreterService : AccessibilityService(), SpeechListener {
         instance = this
         Problems.started(this)
         avatar = runCatching {
-            AvatarRenderer(this, panel.textureView, onSign = { clip -> panel.setGloss(clip?.label) }, onError = { e ->
+            AvatarRenderer(this, panel.textureView, prefs.character, onSign = { clip -> panel.setGloss(clip?.label) }, onError = { e ->
                 Problems.record(this, "3D character stopped", e)
                 main.post { panel.setStatus("3D character stopped — captions only") }
             }).also { it.start() }
@@ -90,6 +90,7 @@ class InterpreterService : AccessibilityService(), SpeechListener {
 
     fun applySettings() = main.post {
         translator.spellUnknown = prefs.spellUnknown
+        runCatching { avatar?.setCharacter(prefs.character) }.onFailure { Problems.record(this, "Could not change the character", it) }
         panel.relayout()
     }
 
