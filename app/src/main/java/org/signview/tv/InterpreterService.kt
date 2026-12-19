@@ -44,6 +44,8 @@ class InterpreterService : AccessibilityService(), SpeechListener {
 
     override fun onServiceConnected() {
         prefs = Prefs(this)
+        SafeStart.begin(this, prefs)
+        main.postDelayed({ SafeStart.ended(this) }, SafeStart.HEALTHY_AFTER_MS)
         translator = GlossTranslator(Lexicon.fromJson(assets.open("lexicon/is_lexicon.json").use { String(it.readBytes()) }))
         translator.spellUnknown = prefs.spellUnknown
         panel = OverlayPanel(this, prefs)
@@ -55,8 +57,11 @@ class InterpreterService : AccessibilityService(), SpeechListener {
         }
         instance = this
         Problems.started(this)
-        avatar = runCatching {
-            AvatarRenderer(this, panel.textureView, prefs.character, onSign = { clip -> panel.setGloss(clip?.label) }, onError = { e ->
+        avatar = if (prefs.safeMode >= 2) {
+            panel.setStatus("Safe mode: captions only")
+            null
+        } else runCatching {
+            AvatarRenderer(this, panel.textureView, character(), onSign = { clip -> panel.setGloss(clip?.label) }, onError = { e ->
                 Problems.record(this, "3D character stopped", e)
                 main.post { panel.setStatus("3D character stopped — captions only") }
             }).also { it.start() }
@@ -76,7 +81,7 @@ class InterpreterService : AccessibilityService(), SpeechListener {
             onState(ListenState.NO_PERMISSION)
             return
         }
-        engine = if (prefs.speechKey.isNotEmpty()) {
+        engine = if (prefs.speechKey.isNotEmpty() && prefs.safeMode < 3) {
             AzureSpeechEngine(this, prefs.speechKey, prefs.speechRegion, prefs.speechLocales, this)
         } else {
             AndroidSpeechEngine(this, prefs.speechLocales, this, languageChosen = prefs.meetingLanguage != "auto")
@@ -90,7 +95,7 @@ class InterpreterService : AccessibilityService(), SpeechListener {
 
     fun applySettings() = main.post {
         translator.spellUnknown = prefs.spellUnknown
-        runCatching { avatar?.setCharacter(prefs.character) }.onFailure { Problems.record(this, "Could not change the character", it) }
+        runCatching { avatar?.setCharacter(character()) }.onFailure { Problems.record(this, "Could not change the character", it) }
         panel.relayout()
     }
 
@@ -148,13 +153,18 @@ class InterpreterService : AccessibilityService(), SpeechListener {
 
     override fun onInterrupt() {}
 
+    /** The chosen character, or the adult one in safe mode. */
+    private fun character() = if (prefs.safeMode >= 1) AvatarRenderer.DEFAULT_CHARACTER else prefs.character
+
     override fun onDestroy() {
         instance = null
+        main.removeCallbacksAndMessages(null)
         runCatching { engine?.stop() }
         // Remove the window first, then free the 3D engine it draws with (see AvatarRenderer.destroy).
         if (::panel.isInitialized) runCatching { panel.hide() }
         runCatching { avatar?.destroy() }
         avatar = null
+        SafeStart.ended(this) // stopped normally: not a failed start
         super.onDestroy()
     }
 }

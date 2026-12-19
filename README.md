@@ -94,7 +94,16 @@ only on the TV. (You can also type it with the remote: **Type it on the TV**.)
    adb install releases/SignView.apk
    ```
 
-3. Open **SignView** from the TV home screen, then:
+3. Optional, recommended: let SignView restart its interpreter by itself. When an app is fully
+   closed (cleared from recent apps, or a TV "close all"), Android stops the interpreter and it only
+   comes back when it is turned off and on in Accessibility. With this permission, given once, the app
+   does that itself each time it is opened:
+
+   ```bash
+   adb shell pm grant org.signview.tv android.permission.WRITE_SECURE_SETTINGS
+   ```
+
+4. Open **SignView** from the TV home screen, then:
    - **Allow the microphone.**
    - **Turn on the interpreter**: Accessibility → SignView → On.
    - Choose the panel position and size. Pick the **Arabic speech** variety

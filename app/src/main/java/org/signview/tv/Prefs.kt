@@ -28,6 +28,11 @@ class Prefs(context: Context) {
         get() = sp.getString("arabic", "ar-LB")!!
         set(v) = sp.edit().putString("arabic", v).apply()
 
+    /** 0 = normal; above 0 the interpreter starts more carefully after crashes (see SafeStart). */
+    var safeMode: Int
+        get() = sp.getInt("safeMode", 0)
+        set(v) { sp.edit().putInt("safeMode", v).commit() }
+
     /** Which 3D character signs: "interpreter" (adult) or "nour" (child-friendly). */
     var character: String
         get() = sp.getString("character", "interpreter")!!

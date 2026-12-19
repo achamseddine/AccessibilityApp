@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var keyButton: Button
     private lateinit var spellButton: Button
     private lateinit var characterButton: Button
+    private lateinit var safeButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,8 +50,18 @@ class MainActivity : Activity() {
         status = text("", 17f, Color.rgb(245, 179, 66)).also { column.addView(it) }
         problem = text("", 14f, Color.rgb(255, 138, 128)).also { column.addView(it) }
 
+        safeButton = button {
+            prefs.safeMode = 0
+            toast("Normal mode: turn SignView off and on in Accessibility to restart it")
+            refresh()
+        }
         micButton = button { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) }
-        serviceButton = button { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        serviceButton = button {
+            val stopped = serviceEnabled() && InterpreterService.instance == null
+            val done = if (stopped) restartInterpreter() else !serviceEnabled() && ServiceSwitch.turnOn(this)
+            if (done) main.postDelayed({ refresh() }, 2500)
+            else startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
         sideButton = button {
             prefs.side = if (prefs.side == Prefs.Side.RIGHT) Prefs.Side.LEFT else Prefs.Side.RIGHT
             changed()
@@ -103,9 +114,29 @@ class MainActivity : Activity() {
         micButton.requestFocus()
     }
 
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
     override fun onResume() {
         super.onResume()
         refresh()
+        // Switched on but not running (the app was force-closed): restart it, after giving
+        // a just-started interpreter a moment to come up by itself.
+        main.postDelayed({
+            if (serviceEnabled() && InterpreterService.instance == null && restartInterpreter()) {
+                main.postDelayed({ refresh() }, 2500)
+            }
+        }, 3000)
+    }
+
+    override fun onPause() {
+        main.removeCallbacksAndMessages(null)
+        super.onPause()
+    }
+
+    private fun restartInterpreter(): Boolean {
+        val ok = ServiceSwitch.restart(this)
+        if (ok) toast("Restarting the interpreter…")
+        return ok
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -200,6 +231,11 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        // Never let a status check close the settings screen.
+        try { refreshNow() } catch (e: Exception) { Problems.record(this, "Settings screen", e) }
+    }
+
+    private fun refreshNow() {
         val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val on = serviceEnabled()
         micButton.text = if (mic) "1. Microphone: allowed ✓" else "1. Allow the microphone"
@@ -207,6 +243,8 @@ class MainActivity : Activity() {
         sideButton.text = "Panel position: ${if (prefs.side == Prefs.Side.RIGHT) "bottom right" else "bottom left"}"
         sizeButton.text = "Panel size: ${prefs.size.label}"
         captionsButton.text = "Captions: ${if (prefs.captions) "on" else "off"}"
+        safeButton.visibility = if (prefs.safeMode > 0) android.view.View.VISIBLE else android.view.View.GONE
+        safeButton.text = "Safe mode is on (${SafeStart.describe(prefs.safeMode)}): select to try the normal mode again"
         characterButton.text = "Character: " + if (prefs.character == "nour") "Nour (friendly, for children)" else "Interpreter (adult)"
         spellButton.text = "Words without a sign: " + if (prefs.spellUnknown) "spelled out letter by letter" else "captions only"
         val autoWorks = prefs.speechKey.isNotEmpty() || android.os.Build.VERSION.SDK_INT >= 34
@@ -224,11 +262,16 @@ class MainActivity : Activity() {
         val stopped = on && InterpreterService.instance == null
         val last = Problems.describe(this)
         problem.text = buildString {
-            if (stopped) append("The interpreter is switched on but not running. In Accessibility, turn SignView off, then on again.\n\n")
+            if (stopped) {
+                append("The interpreter is switched on but not running (the app was fully closed). ")
+                if (ServiceSwitch.allowed(this@MainActivity)) append("Restarting it…\n\n")
+                else append("In Accessibility, turn SignView off, then on again.\nTo make SignView restart by itself next time, run once from a computer:\n${ServiceSwitch.GRANT_COMMAND}\nTip: leave with the Home button instead of closing the app.\n\n")
+            }
             if (last != null) append("Last problem (please send a photo of this):\n").append(last)
         }
         problem.visibility = if (problem.text.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
         serviceButton.text = when {
+            stopped && ServiceSwitch.allowed(this) -> "2. Interpreter stopped — select to restart it"
             stopped -> "2. Interpreter stopped — open Accessibility, turn it off and on"
             on -> "2. Interpreter: on ✓ (open Accessibility to turn off)"
             else -> "2. Turn on the interpreter (Accessibility → SignView)"
