@@ -132,7 +132,11 @@ class AzureSpeechEngine(
 
     private fun explain(details: String): String = when {
         "401" in details || "Authentication" in details -> "Azure key or region is wrong — check it in SignView settings"
-        "403" in details || "quota" in details.lowercase() -> "Azure free hours used up for this month, or key not allowed"
+        "429" in details || "too many" in details.lowercase() || "throttl" in details.lowercase() ->
+            "Azure is busy (the free tier allows one connection at a time) — retrying…"
+        "quota" in details.lowercase() || "exceeded" in details.lowercase() ->
+            "Azure free hours used up for this month (5 hours on the free tier)"
+        "403" in details -> "Azure refused the key (403) — check the key, region and that the resource is active"
         "WS_OPEN_ERROR" in details || "connection" in details.lowercase() -> "No connection to Azure — reconnecting…"
         else -> details.take(100)
     }

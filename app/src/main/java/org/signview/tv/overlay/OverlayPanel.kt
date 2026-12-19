@@ -1,6 +1,11 @@
 package org.signview.tv.overlay
 
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -19,6 +24,8 @@ import org.signview.tv.Prefs
 /**
  * The interpreter window drawn on top of the meeting, in a corner of the TV. It
  * never takes focus or clicks, so the remote keeps controlling the meeting app.
+ * It is taken off the screen while the device is locked, so it never covers
+ * the PIN pad or the lock screen.
  */
 class OverlayPanel(private val context: Context, private val prefs: Prefs) {
 
@@ -60,17 +67,48 @@ class OverlayPanel(private val context: Context, private val prefs: Prefs) {
         addView(captionBox)
     }
     private var shown = false
+    private var wanted = false
+    private val keyguard = context.getSystemService(KeyguardManager::class.java)
+    private val power = context.getSystemService(PowerManager::class.java)
+    private val screenEvents = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: Intent) {
+            update()
+            // Some devices report the unlock a moment after the event.
+            root.postDelayed({ update() }, 700)
+        }
+    }
+    private var listening = false
 
     fun show() {
-        if (shown) return
-        wm.addView(root, layoutParams())
-        shown = true
+        wanted = true
+        if (!listening) {
+            listening = true
+            context.registerReceiver(screenEvents, IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            })
+        }
+        update()
     }
 
     fun hide() {
-        if (!shown) return
-        wm.removeView(root)
-        shown = false
+        wanted = false
+        if (listening) {
+            listening = false
+            runCatching { context.unregisterReceiver(screenEvents) }
+        }
+        update()
+    }
+
+    private fun locked(): Boolean =
+        runCatching { keyguard.isKeyguardLocked || !power.isInteractive }.getOrDefault(false)
+
+    private fun update() {
+        val visible = wanted && !locked()
+        if (visible == shown) return
+        runCatching { if (visible) wm.addView(root, layoutParams()) else wm.removeView(root) }
+            .onSuccess { shown = visible }
     }
 
     /** Re-applies position, size and captions after a settings change. */
@@ -108,8 +146,13 @@ class OverlayPanel(private val context: Context, private val prefs: Prefs) {
     }
 
     private fun panelWidth(): Int {
-        val screen = context.resources.displayMetrics.widthPixels
-        return (screen * prefs.size.widthFraction).toInt()
+        val metrics = context.resources.displayMetrics
+        val w = metrics.widthPixels
+        val h = metrics.heightPixels
+        // Upright tablets and phones: the sizes are meant for a wide TV screen, so
+        // scale them down, and never let the panel take more than about half the height.
+        if (h <= w) return (w * prefs.size.widthFraction).toInt()
+        return minOf((w * prefs.size.widthFraction * 0.75f).toInt(), (h * 0.45f).toInt())
     }
 
     init { relayout() }
