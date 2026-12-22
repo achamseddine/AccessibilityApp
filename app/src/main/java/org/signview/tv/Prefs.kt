@@ -43,6 +43,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("spellUnknown", true)
         set(v) = sp.edit().putBoolean("spellUnknown", v).apply()
 
+    /** Letter shapes the user taught the camera fingerspelling reader (JSON). */
+    var fingerspellTaught: String
+        get() = sp.getString("fingerspellTaught", "")!!
+        set(v) = sp.edit().putString("fingerspellTaught", v).apply()
+
+    /** Speak each finished word aloud when fingerspelling to the camera. */
+    var speakWords: Boolean
+        get() = sp.getBoolean("speakWords", true)
+        set(v) = sp.edit().putBoolean("speakWords", v).apply()
+
     /** Azure Speech key and region, typed on the device (kept out of the APK and the repository). */
     var azureKey: String
         get() = sp.getString("azureKey", "")!!

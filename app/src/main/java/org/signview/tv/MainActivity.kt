@@ -90,6 +90,9 @@ class MainActivity : Activity() {
             InterpreterService.instance?.startListening()
             refresh()
         }
+        button("Fingerspell to the camera (letters become text)") {
+            startActivity(Intent(this, org.signview.tv.fingerspell.FingerspellActivity::class.java))
+        }
         button("Play a demo (no microphone needed)") {
             val s = InterpreterService.instance
             if (s == null) toast(if (serviceEnabled()) "The interpreter has stopped: turn it off and on in Accessibility" else "Turn on the interpreter first") else { s.runDemo(); toast("Demo playing on the interpreter panel") }

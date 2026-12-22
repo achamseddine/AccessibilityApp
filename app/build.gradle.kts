@@ -21,8 +21,8 @@ android {
         applicationId = "org.signview.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "0.10.2"
+        versionCode = 19
+        versionName = "0.11.0"
         // TVs use ARM chips: leave out the PC (x86) copies of the native libraries.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "AZURE_SPEECH_KEY", "\"${localProps.getProperty("azure.speech.key", "")}\"")
@@ -58,7 +58,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    androidResources { noCompress += "glb" }
+    androidResources { noCompress += listOf("glb", "task") }
 
     packaging {
         jniLibs {
@@ -80,6 +80,11 @@ dependencies {
     implementation("com.google.android.filament:filament-utils-android:$filament")
     implementation("com.microsoft.cognitiveservices.speech:client-sdk:1.53.1@aar")
     implementation("com.google.zxing:core:3.5.3") // QR code for entering the Azure key from a phone
+    // Fingerspelling to the camera: hand tracking on the device, no internet needed.
+    implementation("com.google.mediapipe:tasks-vision:0.10.35")
+    val camerax = "1.4.2"
+    implementation("androidx.camera:camera-camera2:$camerax")
+    implementation("androidx.camera:camera-lifecycle:$camerax")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

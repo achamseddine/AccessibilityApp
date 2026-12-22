@@ -194,6 +194,32 @@ and `tools/retarget.py` moves them onto the character (Blender or Mixamo bone na
 signs recorded with motion capture replace these clips; the app code stays the
 same.
 
+## Fingerspelling to the camera
+
+The other direction: a Deaf participant fingerspells to a camera and SignView types the
+letters on the screen in large text, and can speak each word aloud for the hearing people in
+the room. Open it from the settings screen: **Fingerspell to the camera**.
+
+- **Camera:** the front camera of a tablet or phone, or a USB webcam on the TV. Android lets
+  only one app use a camera at a time, so while this screen is open Teams cannot show your
+  video (and the other way round).
+- **Spelling:** one hand, palm toward the camera. Hold each letter still for half a second.
+  To type a letter twice, keep holding it or move your hand away and back. Drop your hand out
+  of view to end a word. J and Z are drawn in the air. Left hands work too.
+- **Privacy:** everything runs on the device (Google MediaPipe hand tracking, about 8 MB model
+  in `assets/fingerspell`). No pictures are stored or sent.
+- **Teach letters:** if your hand shapes differ from the built-in ones, **Teach letters** asks
+  you to show each letter once (about a minute). Your shapes are kept on the device and win
+  over the built-in ones. **Forget my letters** removes them.
+
+The built-in letter shapes are the one-handed manual alphabet used in International Sign
+(the same as the American one). They are the per-letter medians of 30 hand measurements,
+made by `tools/fingerspell_prototypes.py` from a public set of MediaPipe landmarks taken from
+photos of one signer ("ASL Alphabet"). On held-out photos 93% of single frames are read
+correctly, and holding a letter for half a second smooths most of the rest. Other people,
+cameras and lighting will do worse until the letters are taught: this needs testing with Deaf
+signers.
+
 ## Still to do before real use
 
 - Record the International Sign vocabulary with Deaf signers (motion capture)
