@@ -334,8 +334,10 @@ def signs():
                 (0.6, pose(r=dict(flex=60, abd=10, twist=-10, elbow=30, wtwist=-90, hand="point"))), (0.85, R0)]
     S["ME"] = [(0, R0), (0.3, pose(r=dict(flex=15, abd=5, twist=-45, elbow=125, wtwist=60, hand="point"))),
                (0.6, pose(r=dict(flex=12, abd=5, twist=-50, elbow=130, wtwist=60, hand="point"))), (0.85, R0)]
-    S["ALL"] = [(0, R0), (0.3, pose(r=dict(flex=45, abd=35, twist=0, elbow=40, wtwist=-90, hand="flat"))),
-                (0.8, pose(r=dict(flex=45, abd=-5, twist=-20, elbow=50, wtwist=-90, hand="flat"))), (1.1, R0)]
+    # A flat hand, palm down, sweeping across the people in front, at chest height.
+    S["ALL"] = [(0, R0), (0.3, pose(r=dict(flex=60, abd=40, twist=10, elbow=35, wtwist=-90, hand="flat"))),
+                (0.6, pose(r=dict(flex=70, abd=10, twist=-10, elbow=35, wtwist=-90, hand="flat"))),
+                (0.9, pose(r=dict(flex=68, abd=-8, twist=-15, elbow=40, wtwist=-90, hand="flat"))), (1.2, R0)]
     fist = dict(flex=20, abd=12, twist=-30, elbow=95, wtwist=-90, hand="S")
     S["WORK"] = [(0, R0), (0.25, pose(r=fist, l=fist)), (0.45, pose(r=dict(fist, elbow=108), l=fist)),
                  (0.65, pose(r=fist, l=fist)), (0.9, R0)]
@@ -473,8 +475,10 @@ def signs():
 
     # Time of day and calendar
     S["DAY"] = move(sp(hand="point", abd=30, elbow=140), sp(hand="point", abd=0, elbow=110), la=dict(palm_up, wtwist=0))
-    S["MORNING"] = move(dict(CHEST, hand="flat", wtwist=-90, elbow=90), dict(CHEST, hand="flat", wtwist=-90, elbow=130),
-                        la=dict(palm_up, wtwist=0))
+    # The sun rising: the left forearm is the horizon, the right hand comes up from behind it.
+    horizon = dict(flex=25, abd=8, twist=-55, elbow=100, wtwist=-90, hand="flat")
+    S["MORNING"] = [(0, R0), (0.3, pose(r=dict(flex=12, abd=8, twist=-45, elbow=75, wtwist=0, hand="flat"), l=horizon)),
+                    (0.75, pose(r=dict(flex=30, abd=12, twist=-20, elbow=140, wtwist=0, hand="flat"), l=horizon)), (1.05, R0)]
     S["EVENING"] = move(sp(hand="bent", wtwist=180, elbow=130), sp(hand="bent", wtwist=180, elbow=100), la=dict(palm_up, wtwist=0))
     S["YEAR"] = [(0, R0), (0.3, pose(r=sp(hand="S", abd=4), l=sp(hand="S", abd=4))),
                  (0.55, pose(r=sp(hand="S", abd=4, elbow=150), l=sp(hand="S", abd=4))),
