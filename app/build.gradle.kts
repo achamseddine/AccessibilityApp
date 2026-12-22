@@ -21,8 +21,8 @@ android {
         applicationId = "org.signview.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "0.11.0"
+        versionCode = 20
+        versionName = "0.12.0"
         // TVs use ARM chips: leave out the PC (x86) copies of the native libraries.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "AZURE_SPEECH_KEY", "\"${localProps.getProperty("azure.speech.key", "")}\"")

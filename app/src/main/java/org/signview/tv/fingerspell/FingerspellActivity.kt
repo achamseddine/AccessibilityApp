@@ -26,6 +26,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import org.json.JSONObject
 import org.signview.tv.Prefs
+import org.signview.tv.avatar.AvatarRenderer
 import java.util.Locale
 
 /**
@@ -49,6 +50,13 @@ class FingerspellActivity : Activity(), LifecycleOwner {
     private lateinit var hint: TextView
     private lateinit var teachButton: Button
     private lateinit var speakWordsButton: Button
+    private lateinit var guideButton: Button
+    private lateinit var guideBox: LinearLayout
+    private lateinit var guideView: android.view.TextureView
+    private lateinit var guideLetter: TextView
+    private lateinit var guideResult: TextView
+    private var avatar: AvatarRenderer? = null
+    private var guide = -1 // letter shown in the guide, or -1 when spelling
     private val text = StringBuilder()
 
     // Teaching: which letter is being shown, and the samples collected for it.
@@ -81,6 +89,23 @@ class FingerspellActivity : Activity(), LifecycleOwner {
             addView(hint)
             addView(typed, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
+        guideView = android.view.TextureView(this)
+        guideLetter = label(54f, Color.rgb(245, 179, 66), bold = true).apply { gravity = Gravity.CENTER }
+        guideResult = label(20f, Color.WHITE, bold = true).apply { gravity = Gravity.CENTER }
+        guideBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            addView(guideView, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(LinearLayout(this@FingerspellActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                addView(button("◀ Previous") { showGuide(guide - 1) })
+                addView(guideLetter, LinearLayout.LayoutParams(dp(120), -2))
+                addView(button("Next ▶") { showGuide(guide + 1) })
+            })
+            addView(guideResult)
+        }
+        side.addView(guideBox, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -90,6 +115,7 @@ class FingerspellActivity : Activity(), LifecycleOwner {
         add("Space") { typeSpace() }
         add("Delete") { if (text.isNotEmpty()) text.setLength(text.length - 1); show() }
         add("Clear") { text.setLength(0); reader.reset(); show() }
+        guideButton = add("Letter guide") { if (guide >= 0) closeGuide() else showGuide(0) }
         speakWordsButton = add("") { prefs.speakWords = !prefs.speakWords; show() }
         teachButton = add("Teach letters") { teachMenu() }
         add("Close") { finish() }
@@ -102,7 +128,7 @@ class FingerspellActivity : Activity(), LifecycleOwner {
                 addView(side, LinearLayout.LayoutParams(0, -1, 0.45f))
             } else {
                 addView(camera, LinearLayout.LayoutParams(-1, 0, 1f))
-                addView(side, LinearLayout.LayoutParams(-1, -2))
+                addView(side, LinearLayout.LayoutParams(-1, 0, 1f))
             }
         }
         setContentView(LinearLayout(this).apply {
@@ -151,11 +177,13 @@ class FingerspellActivity : Activity(), LifecycleOwner {
     }
 
     private fun typeLetter(c: Char) {
+        if (guide >= 0) { checkGuide(c); return }
         text.append(c)
         show()
     }
 
     private fun typeSpace() {
+        if (guide >= 0) return
         if (text.isEmpty() || text.last() == ' ') return
         val word = text.substring(text.lastIndexOf(' ') + 1)
         text.append(' ')
@@ -170,7 +198,15 @@ class FingerspellActivity : Activity(), LifecycleOwner {
     private fun show() {
         typed.text = if (text.isEmpty()) "…" else text.toString()
         speakWordsButton.text = if (prefs.speakWords) "Speak words: on" else "Speak words: off"
+        guideButton.text = if (guide >= 0) "Back to spelling" else "Letter guide"
+        typed.visibility = if (guide >= 0) View.GONE else View.VISIBLE
         hint.text = when {
+            guide >= 0 -> "Letter guide: copy the hand shape of the character, palm toward the camera (either hand), " +
+                "and hold it still. " + when (ALPHABET[guide]) {
+                    'J' -> "J is drawn: make an I, then hook your little finger down and toward you."
+                    'Z' -> "Z is drawn: trace a Z in the air with your index finger."
+                    else -> "When the camera reads it, the next letter comes up."
+                }
             teaching >= 0 -> "Teaching: show the letter ${TEACH[teaching]} and keep your hand still. (${teaching + 1} of ${TEACH.length})"
             else -> "Spell with one hand, palm toward the camera. Hold each letter still for a moment; " +
                 "drop your hand out of view to end a word. Letters you taught: " +
@@ -179,10 +215,51 @@ class FingerspellActivity : Activity(), LifecycleOwner {
         teachButton.text = if (teaching >= 0) "Skip ${TEACH[teaching]}" else "Teach letters"
     }
 
+    // ---------------------------------------------------------------- letter guide
+
+    private fun showGuide(index: Int) {
+        if (teaching >= 0) return
+        guide = (index + ALPHABET.length) % ALPHABET.length
+        if (avatar == null) {
+            avatar = runCatching {
+                AvatarRenderer(this, guideView, prefs.character, onSign = {}).apply { focusHand = true; start() }
+            }.onFailure { problem("The 3D character could not start: ${it.message}") }.getOrNull()
+        }
+        avatar?.heldClip = "FS_${ALPHABET[guide]}"
+        guideLetter.text = ALPHABET[guide].toString()
+        guideResult.text = ""
+        guideBox.visibility = View.VISIBLE
+        reader.reset()
+        show()
+    }
+
+    private fun checkGuide(c: Char) {
+        val want = ALPHABET[guide]
+        if (c == want) {
+            guideResult.setTextColor(Color.rgb(120, 220, 140))
+            guideResult.text = "✓ Well done: that is $want"
+            val shown = guide
+            guideResult.postDelayed({ if (guide == shown) showGuide(guide + 1) }, 1500)
+        } else {
+            guideResult.setTextColor(Color.rgb(255, 138, 128))
+            guideResult.text = "The camera read $c. Try $want again."
+        }
+    }
+
+    private fun closeGuide() {
+        guide = -1
+        avatar?.destroy()
+        avatar = null
+        guideBox.visibility = View.GONE
+        reader.reset()
+        show()
+    }
+
     // ---------------------------------------------------------------- teaching
 
     private fun teachMenu() {
         if (teaching >= 0) { nextLetter(); return }
+        if (guide >= 0) closeGuide()
         AlertDialog.Builder(this)
             .setTitle("Teach the camera your letters")
             .setMessage("If some letters are not recognised, show each letter once and the reader will learn your hand shapes. " +
@@ -218,14 +295,15 @@ class FingerspellActivity : Activity(), LifecycleOwner {
 
     // ---------------------------------------------------------------- lifecycle
 
-    override fun onStart() { super.onStart(); registry.handleLifecycleEvent(Lifecycle.Event.ON_START) }
+    override fun onStart() { super.onStart(); registry.handleLifecycleEvent(Lifecycle.Event.ON_START); avatar?.start() }
     override fun onResume() { super.onResume(); registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
     override fun onPause() { registry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE); super.onPause() }
-    override fun onStop() { registry.handleLifecycleEvent(Lifecycle.Event.ON_STOP); super.onStop() }
+    override fun onStop() { avatar?.stop(); registry.handleLifecycleEvent(Lifecycle.Event.ON_STOP); super.onStop() }
 
     override fun onDestroy() {
         tracker?.stop()
         tts?.shutdown()
+        avatar?.destroy()
         registry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         super.onDestroy()
     }
@@ -272,6 +350,7 @@ class FingerspellActivity : Activity(), LifecycleOwner {
 
     private companion object {
         const val TEACH = "ABCDEFGHIKLMNOPQRSTUVWXY"
+        const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         const val SAMPLES = 16
     }
 }

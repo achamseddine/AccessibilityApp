@@ -35,6 +35,8 @@ class AvatarRenderer(
         /** Character files in assets/models: <name>.glb with framing in <name>.json. */
         const val DEFAULT_CHARACTER = "interpreter"
         private const val CROSSFADE = 0.18f
+        /** Letter guide: part of the body height shown around the hand. */
+        private const val HAND_PART = 0.24f
         private const val CAMERA_DISTANCE = 4f
         private const val CENTER_Z = -4f
         /** Height of the framed part of the body, in scene units (view height is ~3.3 at 45°). */
@@ -116,6 +118,17 @@ class AvatarRenderer(
 
     private var browRaise = 0.012f
 
+    /** Letter guide: keep showing this clip's pose (e.g. "FS_A"); null goes back to signing. */
+    @Volatile var heldClip: String? = null
+
+    /** Letter guide: zoom in on the right hand, following it as it moves. */
+    var focusHand = false
+        set(v) { field = v; focusReady = false; if (!v) frameModel() }
+    private var handEntity = 0
+    private var knuckleEntity = 0
+    private var focusReady = false
+    private val focus = FloatArray(3)
+
     /** Switches to another character; the signs waiting in the queue carry on. */
     fun setCharacter(name: String) {
         if (name != character) load(name)
@@ -153,6 +166,8 @@ class AvatarRenderer(
         browL = asset.getFirstEntityByName("BrowL").takeIf { it != 0 } ?: asset.getFirstEntityByName("brow.L")
         browR = asset.getFirstEntityByName("BrowR").takeIf { it != 0 } ?: asset.getFirstEntityByName("brow.R")
         browRaise = framing.optDouble("browRaise", 0.012).toFloat()
+        handEntity = listOf("hand.R", "mixamorig:RightHand", "Wrist_R").map { asset.getFirstEntityByName(it) }.firstOrNull { it != 0 } ?: 0
+        knuckleEntity = listOf("middle.1.R", "mixamorig:RightHandMiddle1", "Middle1_R").map { asset.getFirstEntityByName(it) }.firstOrNull { it != 0 } ?: 0
         val tm = viewer.engine.transformManager
         if (browL != 0) browBaseL = FloatArray(16).also { tm.getTransform(tm.getInstance(browL), it) }
         if (browR != 0) browBaseR = FloatArray(16).also { tm.getTransform(tm.getInstance(browR), it) }
@@ -229,6 +244,7 @@ class AvatarRenderer(
                 }
                 applyBrows(current?.question == true) // before the skin update: brows may be joints
                 animator.updateBoneMatrices()
+                if (focusHand) followHand()
             }
             // 30 frames a second is enough for signing and halves the GPU work.
             if (frameTimeNanos - lastRender >= 30_000_000L) {
@@ -243,6 +259,12 @@ class AvatarRenderer(
     }
 
     private fun advance(dt: Float) {
+        heldClip?.let { name ->
+            if (fade < 1f) fade = (fade + dt / CROSSFADE).coerceAtMost(1f)
+            if (current?.clip != name && name in clips) play(SignClip(name, name.removePrefix("FS_"), false))
+            currentTime = (currentTime + dt).coerceAtMost((durations[name] ?: 0f) * 0.5f)
+            return
+        }
         currentTime += dt
         if (fade < 1f) fade = (fade + dt / CROSSFADE).coerceAtMost(1f)
         val name = current?.clip ?: IDLE
@@ -267,6 +289,34 @@ class AvatarRenderer(
         fade = if (previousIndex >= 0) 0f else 1f
         if (next != current) onSign(next)
         current = next
+    }
+
+    /** Moves and scales the model so the right hand fills the view (smoothly). */
+    private fun followHand() {
+        val asset = viewer.asset ?: return
+        if (handEntity == 0) return
+        val tm = viewer.engine.transformManager
+        val rootM = FloatArray(16).also { tm.getTransform(tm.getInstance(asset.root), it) }
+        val s = rootM[0].takeIf { it > 0f } ?: return
+        val hand = FloatArray(16).also { tm.getWorldTransform(tm.getInstance(handEntity), it) }
+        val knuckles = if (knuckleEntity != 0) FloatArray(16).also { tm.getWorldTransform(tm.getInstance(knuckleEntity), it) } else hand
+        val ease = if (focusReady) 0.2f else 1f
+        for (k in 0..2) {
+            // Centre between the wrist and the finger tips, in model units.
+            val world = hand[12 + k] + 1.1f * (knuckles[12 + k] - hand[12 + k])
+            val model = (world - rootM[12 + k]) / s
+            focus[k] += ease * (model - focus[k])
+        }
+        focusReady = true
+        val height = 2f * asset.boundingBox.halfExtent[1]
+        val z = FRAMED_HEIGHT / (height * HAND_PART)
+        val m = floatArrayOf(
+            z, 0f, 0f, 0f,
+            0f, z, 0f, 0f,
+            0f, 0f, z, 0f,
+            -focus[0] * z, -focus[1] * z, CENTER_Z - focus[2] * z, 1f,
+        )
+        tm.setTransform(tm.getInstance(asset.root), m)
     }
 
     /** Raised eyebrows mark a question in sign languages (if the character has brow nodes). */

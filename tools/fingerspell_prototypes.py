@@ -54,6 +54,34 @@ def matrix(P):
     return np.stack(list(f.values()), 1), list(f)
 
 
+def palm_frames(P):
+    """Per photo: rotation from the palm frame (x toward the index finger, y toward the
+    fingers, z out of the palm) to the viewer's frame (x right, y up, z toward the viewer)."""
+    V = P * np.array([1.0, -1.0, -1.0])  # MediaPipe: y down, smaller z = nearer the camera
+    up = V[:, 9] - V[:, 0]
+    up /= np.linalg.norm(up, axis=1)[:, None]
+    across = V[:, 5] - V[:, 17]
+    across -= (across * up).sum(1)[:, None] * up
+    across /= np.linalg.norm(across, axis=1)[:, None]
+    return V, np.stack([across, up, np.cross(across, up)], -1)
+
+
+def hand_shapes(X, y):
+    """tools/fingerspell_hands.json: for each letter the typical 21 points in the palm frame,
+    and how the palm is held. retarget.py poses the 3D character's alphabet from it."""
+    V, R = palm_frames(X)
+    L = np.einsum("nji,nkj->nki", R, V - V[:, :1])
+    L /= np.linalg.norm(L[:, 9], axis=1)[:, None, None]
+    out = {}
+    for letter in LETTERS:
+        m = y == letter
+        M = np.median(R[m], 0)
+        u, _, vt = np.linalg.svd(M)
+        rot = u @ vt
+        out[letter] = {"points": np.median(L[m], 0).round(4).tolist(), "palm": rot.round(4).tolist()}
+    json.dump(out, open("tools/fingerspell_hands.json", "w"), indent=0)
+
+
 def main(path):
     rows = list(csv.reader(open(path)))[1:]
     rows = [r for r in rows if r[63] in LETTERS]
@@ -77,6 +105,8 @@ def main(path):
     json.dump({"features": keys, "letters": LETTERS, "center": C.round(4).tolist(),
                "scale": S.round(4).tolist(), "rejectAbove": 2.5},
               open("app/src/main/assets/fingerspell/prototypes.json", "w"))
+
+    hand_shapes(X, y)
 
     # Made-up hands to check that the Kotlin port computes the same numbers.
     T = np.random.default_rng(1).uniform(0, 1, (4, 21, 3))

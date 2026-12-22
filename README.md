@@ -208,9 +208,17 @@ the room. Open it from the settings screen: **Fingerspell to the camera**.
   of view to end a word. J and Z are drawn in the air. Left hands work too.
 - **Privacy:** everything runs on the device (Google MediaPipe hand tracking, about 8 MB model
   in `assets/fingerspell`). No pictures are stored or sent.
+- **Letter guide:** shows each letter on the 3D character, zoomed in on its hand. Copy the
+  shape; when the camera reads it, the next letter comes up. Useful for learning the alphabet
+  and for testing the reader without knowing sign language.
 - **Teach letters:** if your hand shapes differ from the built-in ones, **Teach letters** asks
   you to show each letter once (about a minute). Your shapes are kept on the device and win
   over the built-in ones. **Forget my letters** removes them.
+
+The character's alphabet (the FS_ clips, also used to fingerspell words with no sign) is
+posed from the same measurements: `tools/fingerspell_hands.json` holds the typical position
+of the 21 hand points for each letter and how the palm is held, and `tools/retarget.py`
+points each finger bone of the character the same way.
 
 The built-in letter shapes are the one-handed manual alphabet used in International Sign
 (the same as the American one). They are the per-letter medians of 30 hand measurements,

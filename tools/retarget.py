@@ -299,18 +299,91 @@ def retarget(rig, pose, ref):
     return {i: M.qmul(qinv(world(rig.parent[i])), world(i)) for i in ref}
 
 
+# ------------------------------------------------------------ alphabet hand shapes
+
+DEPTH = 2.0
+HANDS = None  # tools/fingerspell_hands.json, loaded in main()
+CHAIN_POINTS = {"Index": (5, 6, 7, 8), "Middle": (9, 10, 11, 12), "Ring": (13, 14, 15, 16), "Pinky": (17, 18, 19, 20)}
+
+
+def q_from_to(a, b):
+    a = a / np.linalg.norm(a)
+    b = b / np.linalg.norm(b)
+    c = np.cross(a, b)
+    w = 1 + np.dot(a, b)
+    if w < 1e-6:  # opposite: any perpendicular axis
+        c = np.cross(a, [1, 0, 0]) if abs(a[0]) < 0.9 else np.cross(a, [0, 1, 0])
+        w = 0
+    q = np.array([c[0], c[1], c[2], w])
+    return q / np.linalg.norm(q)
+
+
+def palm_frame(index1, middle1, pinky1, wrist):
+    up = middle1 - wrist
+    up /= np.linalg.norm(up)
+    across = index1 - pinky1
+    across -= np.dot(across, up) * up
+    across /= np.linalg.norm(across)
+    return np.column_stack([across, up, np.cross(across, up)])
+
+
+def shape_hand(rig, nm, local, letter, s="R"):
+    """Replaces the right hand's rotations in [local] (bone -> local rotation) by the
+    measured hand shape of [letter]: the palm held as measured, and each finger bone
+    pointing where the measured finger points."""
+    shape = HANDS[letter]
+    # MediaPipe underestimates depth from a single camera: bends toward the camera look
+    # shallow, so deepen them.
+    pts = np.array(shape["points"]) * np.array([1.0, 1.0, DEPTH])
+    palm = np.array(shape["palm"])
+    i = lambda name: rig.by_name[name]
+
+    def posed_world(b):
+        rot = local.get(b, rig.rest_local[b])
+        return M.qmul(posed_world(rig.parent[b]), rot) if b in rig.parent else rot
+
+    hand = i(nm.hand(s))
+    rest = palm_frame(rig.world_pos[i(nm.finger("Index", 1, s))], rig.world_pos[i(nm.finger("Middle", 1, s))],
+                      rig.world_pos[i(nm.finger("Pinky", 1, s))], rig.world_pos[hand])
+    hand_world = M.qmul(mat_to_q(palm @ rest.T), rig.world_rot[hand])
+    local[hand] = M.qmul(qinv(posed_world(rig.parent[hand])), hand_world)
+
+    chains = [([nm.finger(f, k, s) for k in (1, 2, 3)], CHAIN_POINTS[f]) for f in FINGERS]
+    chains.append(([nm.thumb(k, s) for k in (1, 2, 3)], (1, 2, 3, 4)))
+    for bones, p in chains:
+        b = [i(n) for n in bones]
+        for k in range(3):
+            # The bone's direction at rest, in its own frame (the last one continues the one before).
+            a, c = (b[k], b[k + 1]) if k < 2 else (b[1], b[2])
+            rest_dir = rig.world_pos[c] - rig.world_pos[a]
+            axis = qrot(qinv(rig.world_rot[b[k]]), rest_dir)
+            parent = posed_world(rig.parent[b[k]])
+            now = M.qmul(parent, rig.rest_local[b[k]])
+            target = palm @ (pts[p[k + 1]] - pts[p[k]])
+            world = M.qmul(q_from_to(qrot(now, axis), target), now)
+            local[b[k]] = M.qmul(qinv(parent), world)
+    return local
+
+
 def main():
     src, out = sys.argv[1], sys.argv[2]
     g, bin_ = read_glb(src)
     bin_ = strip_animations(g, bin_)
     rig = Rig(g)
-    ref = reference_pose(rig, Naming(rig))
+    nm = Naming(rig)
+    ref = reference_pose(rig, nm)
+    global HANDS
+    HANDS = json.load(open(__file__.rsplit("/", 1)[0] + "/fingerspell_hands.json"))
     for clip, keys in M.signs().items():
+        letter = clip[3:] if clip.startswith("FS_") else None
         times = np.array([k[0] for k in keys], np.float32)
         t_acc = add_accessor(g, bin_, times, "SCALAR", True)
         per_bone = {}
         for _, pose in keys:
-            for i, q in retarget(rig, pose, ref).items():
+            pose_local = retarget(rig, pose, ref)
+            if letter in HANDS:
+                pose_local = shape_hand(rig, nm, pose_local, letter)
+            for i, q in pose_local.items():
                 q = q / np.linalg.norm(q)
                 prev = per_bone.setdefault(i, [])
                 if prev and np.dot(prev[-1], q) < 0:
