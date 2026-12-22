@@ -45,7 +45,7 @@ class MainActivity : Activity() {
             setPadding(dp(64), dp(40), dp(64), dp(40))
             setBackgroundColor(Color.rgb(14, 17, 22))
         }
-        column.addView(text("SignView — meeting interpreter", 30f, bold = true))
+        column.addView(text("${packageManager.getApplicationLabel(applicationInfo)} — meeting interpreter", 30f, bold = true))
         column.addView(text("Signs what is said in English, French or Arabic in International Sign, on top of your meeting.", 17f, Color.rgb(154, 164, 178)))
         status = text("", 17f, Color.rgb(245, 179, 66)).also { column.addView(it) }
         problem = text("", 14f, Color.rgb(255, 138, 128)).also { column.addView(it) }
@@ -268,7 +268,7 @@ class MainActivity : Activity() {
             if (stopped) {
                 append("The interpreter is switched on but not running (the app was fully closed). ")
                 if (ServiceSwitch.allowed(this@MainActivity)) append("Restarting it…\n\n")
-                else append("In Accessibility, turn SignView off, then on again.\nTo make SignView restart by itself next time, run once from a computer:\n${ServiceSwitch.GRANT_COMMAND}\nTip: leave with the Home button instead of closing the app.\n\n")
+                else append("In Accessibility, turn SignView off, then on again.\nTo make SignView restart by itself next time, run once from a computer:\n${ServiceSwitch.grantCommand(this@MainActivity)}\nTip: leave with the Home button instead of closing the app.\n\n")
             }
             if (last != null) append("Last problem (please send a photo of this):\n").append(last)
         }

@@ -18,7 +18,9 @@ import android.provider.Settings
  *   adb shell pm grant org.signview.tv android.permission.WRITE_SECURE_SETTINGS
  */
 object ServiceSwitch {
-    const val GRANT_COMMAND = "adb shell pm grant org.signview.tv android.permission.WRITE_SECURE_SETTINGS"
+    /** The one-time adb command, for this copy of the app (SignView or SignView Beta). */
+    fun grantCommand(context: android.content.Context) =
+        "adb shell pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS"
 
     fun allowed(context: Context): Boolean =
         context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED

@@ -81,6 +81,14 @@ on the same Wi-Fi, paste Key 1 from the Azure portal and tap **Save**. The page 
 on the local network, only while the QR code is on screen, and a save needs the code. The key is kept
 only on the TV. (You can also type it with the remote: **Type it on the TV**.)
 
+### Two copies side by side
+
+`releases/SignView-Beta.apk` is the same app under another name ("SignView Beta",
+package `org.signview.tv.beta`). It installs next to SignView instead of replacing it, so a new
+version can be tried while the old one stays. Each copy has its own settings and its own
+switch in Accessibility; turn on only one interpreter at a time (they share the microphone).
+Build it with `./gradlew assembleRelease -Pedition=beta`.
+
 ## Install on the TV
 
 1. On the TV, turn on Developer options and USB or network debugging.

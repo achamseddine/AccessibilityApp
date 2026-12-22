@@ -13,16 +13,22 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// A second copy that installs next to the main app, to try new versions without losing
+// the old one: ./gradlew assembleRelease -Pedition=beta  ->  "SignView Beta" (org.signview.tv.beta)
+val beta = (findProperty("edition") as String?) == "beta"
+
 android {
     namespace = "org.signview.tv"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "org.signview.tv"
+        applicationId = if (beta) "org.signview.tv.beta" else "org.signview.tv"
+        manifestPlaceholders["appLabel"] = if (beta) "SignView Beta" else "SignView"
+        manifestPlaceholders["serviceLabel"] = if (beta) "SignView Beta interpreter" else "SignView interpreter"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.12.2"
+        versionCode = 23
+        versionName = "0.12.3"
         // TVs use ARM chips: leave out the PC (x86) copies of the native libraries.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "AZURE_SPEECH_KEY", "\"${localProps.getProperty("azure.speech.key", "")}\"")
