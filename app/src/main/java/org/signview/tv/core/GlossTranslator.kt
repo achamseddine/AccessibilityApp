@@ -44,7 +44,10 @@ class GlossTranslator(private val lexicon: Lexicon) {
             if (match != null) {
                 val (id, length) = match
                 // "-" marks a known word with no sign yet: it stays in the captions only.
-                if (id != NO_SIGN && (tokens.lastOrNull() as? SignToken.Sign)?.id != id) tokens += SignToken.Sign(id)
+                // A phrase can be several signs: "good morning" -> "GOOD MORNING".
+                if (id != NO_SIGN) for (part in id.split(' ')) {
+                    if ((tokens.lastOrNull() as? SignToken.Sign)?.id != part) tokens += SignToken.Sign(part)
+                }
                 i += length
                 continue
             }

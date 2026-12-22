@@ -22,6 +22,14 @@ class GlossTranslatorTest {
     }
 
     @Test
+    fun good_morning_all() {
+        val want = listOf(SignToken.Sign("GOOD"), SignToken.Sign("MORNING"), SignToken.Sign("ALL"))
+        assertEquals(want, signs("Good morning colleagues", "en-US"))
+        assertEquals(want, signs("Good morning everyone!", "en-US"))
+        assertEquals(want, signs("صباح الخير للجميع", "ar-LB"))
+    }
+
+    @Test
     fun english_contraction_phrase() {
         assertEquals(listOf(SignToken.Sign("START"), SignToken.Sign("MEETING")), signs("Let's start the meeting", "en"))
     }
